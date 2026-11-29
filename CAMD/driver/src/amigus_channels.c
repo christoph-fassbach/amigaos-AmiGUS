@@ -113,18 +113,11 @@ UBYTE GetUsedAmiGusChannel( UBYTE channel, UBYTE note, UBYTE velocity ) {
       if ( channelState->acs_UsageId < leastRecentlyUsedId ) {
         if ( channelState->acs_MidiChannel == channel ) {
           if ( channelState->acs_MidiNote == note ) {
-//            if (( 0 == velocity )
-  //            || ( channelState->acs_MidiVelocity == velocity )) {
 
-              leastRecentlyUsedId = channelState->acs_UsageId;
-              selected = i;
-              LOG_V(( "V: AmiGUS channel %ld selected\n", i ));
+            leastRecentlyUsedId = channelState->acs_UsageId;
+            selected = i;
+            LOG_V(( "V: AmiGUS channel %ld selected\n", i ));
 
-    //        } else {
-
-      //        LOG_V(( "V: AmiGUS channel %ld: Midi velocity %ld != %ld\n",
-        //              i, channelState->acs_MidiVelocity, velocity ));
-          //  }
           } else {
 
             LOG_V(( "V: AmiGUS channel %ld: Midi note %ld != %ld\n",
