@@ -501,7 +501,7 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       break;
     }
   }
-  LOG_W(( "W: Did not understand Control Change 0x%02lx-%02lx-%02lx-%02lx\n",
+  LOG_W(( "W: Control Change 0x%02lx-%02lx-%02lx-%02lx not understood\n",
           midiMessage->mm_Status,
           midiMessage->mm_Channel,
           midiMessage->mm_Data0,
@@ -667,6 +667,7 @@ BOOL InterpretMidiMessage( struct MidiMessage * midiMessage ) {
       return TRUE;
     }
     case MIDI_POLY_PRESSURE: {
+      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
       return FALSE;
     }
     case MIDI_CONTROL_CHANGE: {
@@ -695,14 +696,17 @@ BOOL InterpretMidiMessage( struct MidiMessage * midiMessage ) {
       return TRUE;
     }
     case MIDI_CHANNEL_PRESSURE: {
+      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
       return FALSE;
     }
     case MIDI_PITCH_BEND: {
+      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
       return FALSE;
     }
     case MIDI_SYSTEM_MSG: {
       // See MIDI 1.0 Detailed Specification
       // T-6 p.78 - T-7 p.79
+      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
       return FALSE;
     }
     default: {

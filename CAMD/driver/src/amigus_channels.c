@@ -113,36 +113,36 @@ UBYTE GetUsedAmiGusChannel( UBYTE channel, UBYTE note, UBYTE velocity ) {
       if ( channelState->acs_UsageId < leastRecentlyUsedId ) {
         if ( channelState->acs_MidiChannel == channel ) {
           if ( channelState->acs_MidiNote == note ) {
-            if (( 0 == velocity )
-              || ( channelState->acs_MidiVelocity == velocity )) {
+//            if (( 0 == velocity )
+  //            || ( channelState->acs_MidiVelocity == velocity )) {
 
               leastRecentlyUsedId = channelState->acs_UsageId;
               selected = i;
-              LOG_D(( "V: AmiGUS channel %ld selected\n", i ));
+              LOG_V(( "V: AmiGUS channel %ld selected\n", i ));
 
-            } else {
+    //        } else {
 
-              LOG_D(( "V: AmiGUS channel %ld: Midi velocity %ld != %ld\n",
-                      i, channelState->acs_MidiVelocity, velocity ));
-            }
+      //        LOG_V(( "V: AmiGUS channel %ld: Midi velocity %ld != %ld\n",
+        //              i, channelState->acs_MidiVelocity, velocity ));
+          //  }
           } else {
 
-            LOG_D(( "V: AmiGUS channel %ld: Midi note %ld != %ld\n",
+            LOG_V(( "V: AmiGUS channel %ld: Midi note %ld != %ld\n",
                     i, channelState->acs_MidiNote, note ));
           }
         } else {
 
-          LOG_D(( "V: AmiGUS channel %ld: Midi channel %ld != %ld\n",
+          LOG_V(( "V: AmiGUS channel %ld: Midi channel %ld != %ld\n",
                   i, channelState->acs_MidiChannel, channel ));
         }
       } else {
 
-        LOG_D(( "V: AmiGUS channel %ld: LRU ID %ld >= %ld\n",
+        LOG_V(( "V: AmiGUS channel %ld: LRU ID %ld >= %ld\n",
                 i, channelState->acs_UsageId, leastRecentlyUsedId ));
       }
     } else {
 
-      LOG_D(( "V: AmiGUS channel %ld: IsActive %ld\n",
+      LOG_V(( "V: AmiGUS channel %ld: IsActive %ld\n",
               i, channelState->acs_IsActive ));
     }
   }
