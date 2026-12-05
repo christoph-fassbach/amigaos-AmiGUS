@@ -92,6 +92,7 @@
 #define AMIGUS_INT_F_SPI_TRANSFER_FINISH 0x0008
 #define AMIGUS_INT_F_SET                 0x8000
 #define AMIGUS_INT_F_CLEAR               0x0000
+#define AMIGUS_INT_F_ALL                 0x7Fff
 
 /* AmiGUS PCM Playback Sample Formats */
 #define AMIGUS_PCM_S_PLAY_MONO_8BIT      0x0000
@@ -275,51 +276,108 @@
  * AmiGUS Wavetable hardware definitions below
  *****************************************************************************/
 
-#define AMIGUS_WT_RESET                 0x18
+#define AMIGUS_WT_INT_BLK_0_CONTROL      0x00
+#define AMIGUS_WT_INT_BLK_1_CONTROL      0x02
+#define AMIGUS_WT_INT_BLK_2_CONTROL      0x04
+#define AMIGUS_WT_INT_BLK_3_CONTROL      0x06
 
-#define AMIGUS_WT_ADDRESS_32BIT         0x14
-#define AMIGUS_WT_DATA_32BIT            0x10
+#define AMIGUS_WT_INT_BLK_0_ENABLE_0     0x08
+#define AMIGUS_WT_INT_BLK_1_ENABLE_1     0x0a
+#define AMIGUS_WT_INT_BLK_2_ENABLE_2     0x0c
+#define AMIGUS_WT_INT_BLK_3_ENABLE_3     0x0e
 
-#define AMIGUS_WT_ADDRESS_HIGH          0x14
-#define AMIGUS_WT_ADDRESS_LOW           0x16
-#define AMIGUS_WT_DATA_HIGH             0x10
-#define AMIGUS_WT_DATA_LOW              0x12
+#define AMIGUS_WT_RESET                  0x18
 
-#define AMIGUS_WT_CHANNEL_NUMBER        0x1e
-#define AMIGUS_WT_CHANNEL_CONTROL       0x20
+#define AMIGUS_WT_ADDRESS_32BIT          0x14
+#define AMIGUS_WT_DATA_32BIT             0x10
 
-#define AMIGUS_WT_CHANNEL_START_32BIT   0x22
-#define AMIGUS_WT_CHANNEL_LOOP_32BIT    0x26
-#define AMIGUS_WT_CHANNEL_END_32BIT     0x2a
-#define AMIGUS_WT_CHANNEL_RATE_32BIT    0x2e
+#define AMIGUS_WT_ADDRESS_HIGH           0x14
+#define AMIGUS_WT_ADDRESS_LOW            0x16
+#define AMIGUS_WT_DATA_HIGH              0x10
+#define AMIGUS_WT_DATA_LOW               0x12
 
-#define AMIGUS_WT_CHANNEL_START_HIGH    0x22
-#define AMIGUS_WT_CHANNEL_START_LOW     0x24
-#define AMIGUS_WT_CHANNEL_LOOP_HIGH     0x26
-#define AMIGUS_WT_CHANNEL_LOOP_LOW      0x28
-#define AMIGUS_WT_CHANNEL_END_HIGH      0x2a
-#define AMIGUS_WT_CHANNEL_END_LOW       0x2c
-#define AMIGUS_WT_CHANNEL_RATE_HIGH     0x2e
-#define AMIGUS_WT_CHANNEL_RATE_LOW      0x30
+#define AMIGUS_WT_VOICE_NUMBER           0x1e
+#define AMIGUS_WT_VOICE_CONTROL          0x20
 
-#define AMIGUS_WT_CHANNEL_ATTACK        0x36
-#define AMIGUS_WT_CHANNEL_DECAY         0x38
-#define AMIGUS_WT_CHANNEL_SUSTAIN       0x3a
-#define AMIGUS_WT_CHANNEL_RELEASE       0x3c
+#define AMIGUS_WT_VOICE_START_32BIT      0x22
+#define AMIGUS_WT_VOICE_LOOP_32BIT       0x26
+#define AMIGUS_WT_VOICE_END_32BIT        0x2a
+#define AMIGUS_WT_VOICE_RATE_32BIT       0x2e
 
-#define AMIGUS_WT_CHANNEL_VOLUME_LEFT   0x32
-#define AMIGUS_WT_CHANNEL_VOLUME_RIGHT  0x34
+#define AMIGUS_WT_VOICE_START_HIGH       0x22
+#define AMIGUS_WT_VOICE_START_LOW        0x24
+#define AMIGUS_WT_VOICE_LOOP_HIGH        0x26
+#define AMIGUS_WT_VOICE_LOOP_LOW         0x28
+#define AMIGUS_WT_VOICE_END_HIGH         0x2a
+#define AMIGUS_WT_VOICE_END_LOW          0x2c
+#define AMIGUS_WT_VOICE_RATE_HIGH        0x2e
+#define AMIGUS_WT_VOICE_RATE_LOW         0x30
 
-#define AMIGUS_WT_MASTER_VOLUME_LEFT    0x40
-#define AMIGUS_WT_MASTER_VOLUME_RIGHT   0x42
+#define AMIGUS_WT_VOICE_ATTACK           0x36
+#define AMIGUS_WT_VOICE_DECAY            0x38
+#define AMIGUS_WT_VOICE_SUSTAIN          0x3a
+#define AMIGUS_WT_VOICE_RELEASE          0x3c
+
+#define AMIGUS_WT_VOICE_VOLUME_LEFT      0x32
+#define AMIGUS_WT_VOICE_VOLUME_RIGHT     0x34
+
+#define AMIGUS_WT_MASTER_VOLUME_LEFT     0x40    // TODO: Do these exist? not documented!
+#define AMIGUS_WT_MASTER_VOLUME_RIGHT    0x42
+
+#define AMIGUS_WT_TIMER_CONTROL          0xf0
+#define AMIGUS_WT_TIMER_RELOAD           0xf2
+#define AMIGUS_WT_TIMER_READ             0xf6
 
 /* FIFO Reset */
-#define AMIGUS_WT_F_RESET_STROBE        0x0000
+#define AMIGUS_WT_F_RESET_STROBE         0x0000
 
-#define AMIGUS_WT_F_CONTROL_ALL_OFF     0x0000
-#define AMIGUS_WT_F_CONTROL_INTERPOLATE 0x0004
-#define AMIGUS_WT_F_CONTROL_KEY_ON      0x4000
-#define AMIGUS_WT_F_CONTROL_START       0x8000
+#define AMIGUS_WT_F_CONTROL_ALL_OFF      0x0000
+#define AMIGUS_WT_F_CONTROL_INTERPOLATE  0x0004
+#define AMIGUS_WT_F_CONTROL_KEY_ON       0x4000
+#define AMIGUS_WT_F_CONTROL_START        0x8000
+
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_0    0x0001
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_1    0x0002
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_2    0x0004
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_3    0x0008
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_4    0x0010
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_5    0x0020
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_6    0x0040
+#define AMIGUS_WT_INT_F_BLK_0_VOICE_7    0x0080
+#define AMIGUS_WT_INT_F_BLK_0_ADDR_END   0x0100
+#define AMIGUS_WT_INT_F_BLK_0_TIMER      0x4000
+
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_8    0x0001
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_9    0x0002
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_10   0x0004
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_11   0x0008
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_12   0x0010
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_13   0x0020
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_14   0x0040
+#define AMIGUS_WT_INT_F_BLK_1_VOICE_15   0x0080
+
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_16   0x0001
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_17   0x0002
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_18   0x0004
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_19   0x0008
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_20   0x0010
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_21   0x0020
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_22   0x0040
+#define AMIGUS_WT_INT_F_BLK_2_VOICE_23   0x0080
+
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_24   0x0001
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_25   0x0002
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_26   0x0004
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_27   0x0008
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_28   0x0010
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_29   0x0020
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_30   0x0040
+#define AMIGUS_WT_INT_F_BLK_3_VOICE_31   0x0080
+
+// As above:
+//      AMIGUS_INT_F_SET                 0x8000
+//      AMIGUS_INT_F_CLEAR               0x0000
+//      AMIGUS_INT_F_ALL                 0x7Fff
 
 /******************************************************************************
  * Low-Level hardware access functions.

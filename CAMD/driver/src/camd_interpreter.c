@@ -356,14 +356,20 @@ VOID AmiGusNoteOff( struct MidiMessage * midiMessage ) {
  
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
   struct AmiSF * amisf = base->agb_AmiSf;
-  UBYTE midiChannel = midiMessage->mm_Channel;
+  UBYTE midiChannelId = midiMessage->mm_Channel;
   UBYTE note = midiMessage->mm_Data0;
   UBYTE velocity = midiMessage->mm_Data1;
-  UBYTE amigusChannelId = FreeAmiGusChannel( midiChannel, note, velocity );
+  UBYTE amigusChannelId = FreeAmiGusChannel( midiChannelId, note, velocity );
+
+  LOG_I(( "I: Channel %2ld @0x%08lx NoteOff n %2ld v %2ld\n",
+          midiChannelId,
+          ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+          note, velocity ));
 
   if ( 0xFF == amigusChannelId ) {
-  
-    LOG_D(( "D: Trying to stop channel %ld, but not active!\n", midiChannel ));
+
+    LOG_W(( "W: Trying to stop, but channel %ld not active!\n",
+            midiChannelId ));
 
     return;
   }
@@ -403,6 +409,11 @@ VOID AmiGusNoteOn( struct MidiMessage * midiMessage ) {
 
   // TODO: Sample handling
 
+  LOG_I(( "I: Channel %2ld @0x%08lx NoteOn n %2ld b %2ld p %2ld v %2ld\n",
+          midiChannelId,
+          ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+          note, bank, preset, velocity ));
+
   StartAmiGusWavetablePlayback( amigusChannelId,
                                 sfSample->asfs_StartOffset,
                                 sfSample->asfs_LoopOffset,
@@ -429,6 +440,12 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
     case 0x00: {
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Bank Select MSB
+
+      LOG_I(( "I: Channel %2ld @0x%08lx select bank MSB %2ld\n",
+              midiMessage->mm_Channel,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+              midiMessage->mm_Data1 ));
+
       channel->mcs_Bank &= 0x7F;
       channel->mcs_Bank |= ((( UWORD ) midiMessage->mm_Data1 ) << 7 );
 
@@ -440,6 +457,12 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
     case 0x07: {
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Channel Volume MSB
+
+      LOG_I(( "I: Channel %2ld @0x%08lx select volume MSB %2ld\n",
+              midiMessage->mm_Channel,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+              midiMessage->mm_Data1 ));
+
       channel->mcs_Volume = midiMessage->mm_Data1;
 
       return TRUE;
@@ -452,6 +475,10 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // and pp.13/18:
       // 00 = hard left, 64 (40H) = center, and 127 (7FH) = hard right
 
+      LOG_I(( "I: Channel %2ld @0x%08lx set panning MSB %2ld\n",
+              midiMessage->mm_Channel,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+              midiMessage->mm_Data1 ));
       channel->mcs_Panning = midiMessage->mm_Data1;
 
       return TRUE;
@@ -460,6 +487,12 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
 
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Bank Select LSB
+
+      LOG_I(( "I: Channel %2ld @0x%08lx select bank LSB %2ld\n",
+              midiMessage->mm_Channel,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+              midiMessage->mm_Data1 ));
+
       channel->mcs_Bank &= 0x80;
       channel->mcs_Bank |= midiMessage->mm_Data1;
 
@@ -480,7 +513,13 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // See MIDI 1.0 Detailed Specification
       // T-5 p.77 - 123 / All Notes Off
       struct AmiGusChannelState * state;
-      UBYTE i = 0;
+      UBYTE i;
+
+      LOG_I(( "I: Channel %2ld @0x%08lx stop all via %2ld\n",
+              midiMessage->mm_Channel,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+              midiMessage->mm_Data0 ));
+
       for ( i = 0; 32 > i; ++i ) {
 
         state = &( base->agb_AmiGusChannelState[ i ]);
@@ -514,7 +553,12 @@ VOID AmiGusProgramChange( struct MidiMessage * midiMessage ) {
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
   struct MidiChannelState * channel =
     &( base->agb_MidiChannelState[ midiMessage->mm_Channel ]);
-        
+
+  LOG_I(( "I: Channel %2ld @0x%08lx select preset %2ld\n",
+          midiMessage->mm_Channel,
+          ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
+          midiMessage->mm_Data0 ));
+
   channel->mcs_Preset = midiMessage->mm_Data0;  
 }
 
@@ -575,6 +619,7 @@ BOOL TokenizeMidiByte( UBYTE midiByte, struct MidiMessage * midiMessage ) {
       // Device Volume and master balance see 
       // MIDI 1.0 Detailed Specification, p.57
       state = STATE_WAIT_STATUS;
+
       return FALSE;
     }
 
@@ -584,11 +629,15 @@ BOOL TokenizeMidiByte( UBYTE midiByte, struct MidiMessage * midiMessage ) {
     switch ( midiMessage->mm_Status ) {
       case MIDI_PROGRAM_CHANGE:
       case MIDI_CHANNEL_PRESSURE: {
+
         state = STATE_WAIT_DATA1;
+
         break;
       }
       default: {
+
         state = STATE_WAIT_DATA2_2;
+
         break;
       }
     }
@@ -598,35 +647,42 @@ BOOL TokenizeMidiByte( UBYTE midiByte, struct MidiMessage * midiMessage ) {
   // Handle data bytes
   switch ( state ) {
     case STATE_WAIT_DATA1: {
+
       midiMessage->mm_Data0 = midiByte;
       midiMessage->mm_Data1 = 0;
       state = STATE_WAIT_STATUS;
 
-      LOG_D(( "D: MIDI message completed, 0x%02lx-%02lx-%02lx-%02lx\n",
+      LOG_D(( "D: MIDI message tokenized, 0x%02lx-%02lx-%02lx-%02lx\n",
               midiMessage->mm_Status,
               midiMessage->mm_Channel,
               midiMessage->mm_Data0,
               midiMessage->mm_Data1 ));
+
       return TRUE;
     }
     case STATE_WAIT_DATA2_2: {
+
       midiMessage->mm_Data0 = midiByte;
       state = STATE_WAIT_DATA2_1;
+
       return FALSE;
     }
     case STATE_WAIT_DATA2_1: {
+
       midiMessage->mm_Data1 = midiByte;
       state = STATE_WAIT_STATUS;
 
-      LOG_D(( "D: MIDI message completed, 0x%02lx-%02lx-%02lx-%02lx\n",
+      LOG_D(( "D: MIDI message tokenized, 0x%02lx-%02lx-%02lx-%02lx\n",
               midiMessage->mm_Status,
               midiMessage->mm_Channel,
               midiMessage->mm_Data0,
               midiMessage->mm_Data1 ));
+
       return TRUE;
     }
     case STATE_WAIT_STATUS:
     default: {
+
       break;
     }
   }
@@ -638,10 +694,7 @@ BOOL InterpretMidiMessage( struct MidiMessage * midiMessage ) {
   switch ( midiMessage->mm_Status ) {
     case MIDI_NOTE_OFF: {
 
-      LOG_D(( "D: Called NOTE_OFF for channel %ld note %ld velocity %ld\n",
-              midiMessage->mm_Channel,
-              midiMessage->mm_Data0,
-              midiMessage->mm_Data1 ));
+      LOG_D(( "D: NOTE_OFF\n" ));
 
       AmiGusNoteOff( midiMessage );
 
@@ -650,10 +703,7 @@ BOOL InterpretMidiMessage( struct MidiMessage * midiMessage ) {
     case MIDI_NOTE_ON: {
 
       UBYTE velocity = midiMessage->mm_Data1;
-      LOG_D(( "D: Called NOTE_ON for channel %ld note %ld velocity %ld\n",
-              midiMessage->mm_Channel,
-              midiMessage->mm_Data0,
-              velocity ));
+      LOG_D(( "D: NOTE_ON\n" ));
 
       if ( velocity ) {
 
@@ -667,54 +717,42 @@ BOOL InterpretMidiMessage( struct MidiMessage * midiMessage ) {
       return TRUE;
     }
     case MIDI_POLY_PRESSURE: {
-      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
+
       return FALSE;
     }
     case MIDI_CONTROL_CHANGE: {
 
-      BOOL success = AmiGusControlChange( midiMessage );
+      LOG_D(( "D: CONTROL_CHANGE\n" ));
 
-      LOG_D(( "D: Called CONTROL_CHANGE for channel %ld sub 0x%08lx data %ld\n",
-              midiMessage->mm_Channel,
-              midiMessage->mm_Data0,
-              midiMessage->mm_Data1 ));
+      AmiGusControlChange( midiMessage );
 
-      if ( success ) {
-
-        return success;
-      }
-      break;
+      return TRUE;
     }
     case MIDI_PROGRAM_CHANGE: {
 
-      LOG_D(( "D: Called POGRAM_CHANGE for channel %ld preset %ld\n",
-              midiMessage->mm_Channel,
-              midiMessage->mm_Data0 ));
+      LOG_D(( "D: POGRAM_CHANGE\n" ));
 
       AmiGusProgramChange( midiMessage );
 
       return TRUE;
     }
     case MIDI_CHANNEL_PRESSURE: {
-      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
-      return FALSE;
+      break;
     }
     case MIDI_PITCH_BEND: {
-      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
-      return FALSE;
+      break;
     }
     case MIDI_SYSTEM_MSG: {
       // See MIDI 1.0 Detailed Specification
       // T-6 p.78 - T-7 p.79
-      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
-      return FALSE;
+      break;
     }
     default: {
 
-      LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
       break;
     }
   }
+  LOG_W(( "W: Message %lx not understood.\n", midiMessage->mm_Status ));
   return FALSE;
 }
 

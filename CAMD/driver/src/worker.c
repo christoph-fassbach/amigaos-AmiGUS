@@ -54,7 +54,6 @@ BOOL HandleMidi( VOID ) {
     complete = TokenizeMidiByte( midiByte, &midiMessage );
     if ( complete ) {
 
-      LOG_INT(( "WORDKER: ----------\n" ));
       InterpretMidiMessage( &midiMessage );
     }
   } while ( !( bufferEmpty ));

@@ -33,20 +33,41 @@ VOID InitAmiGus( VOID ) {
   APTR card = base->agb_AmiGUS->agus_WavetableBase;
   WORD i;
 
+  // Clear WaveTable RAM FIFO Logic
   WriteReg16( card, AMIGUS_WT_RESET, AMIGUS_WT_F_RESET_STROBE );
+
+  // Flush all WaveTable voices
   for ( i = 0; i < 32; ++i ) {
 
-    WriteReg16( card, AMIGUS_WT_CHANNEL_NUMBER, i );
-    WriteReg16( card, AMIGUS_WT_CHANNEL_CONTROL, 0x0000 );
-    WriteReg32( card, AMIGUS_WT_CHANNEL_START_32BIT, 0x00000000 );
-    WriteReg32( card, AMIGUS_WT_CHANNEL_LOOP_32BIT, 0x00000000 );
-    WriteReg32( card, AMIGUS_WT_CHANNEL_END_32BIT, 0x00000000 );
-    WriteReg16( card, AMIGUS_WT_CHANNEL_VOLUME_LEFT, 0x8000 );
-    WriteReg16( card, AMIGUS_WT_CHANNEL_VOLUME_RIGHT, 0x8000 );
+    WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, i );
+    WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, 0x0000 );
+    WriteReg32( card, AMIGUS_WT_VOICE_START_32BIT, 0x00000000 );
+    WriteReg32( card, AMIGUS_WT_VOICE_LOOP_32BIT, 0x00000000 );
+    WriteReg32( card, AMIGUS_WT_VOICE_END_32BIT, 0x00000000 );
+    WriteReg16( card, AMIGUS_WT_VOICE_VOLUME_LEFT, 0x0000 );
+    WriteReg16( card, AMIGUS_WT_VOICE_VOLUME_RIGHT, 0x0000 );
   }
+
   // Set master volume
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_LEFT, 0xffff );
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_RIGHT, 0xffff );
+
+  // Clear all interrupts
+  for ( i = AMIGUS_WT_INT_BLK_0_CONTROL;
+        i <= AMIGUS_WT_INT_BLK_3_ENABLE_3;
+        ++i ) {
+
+    WriteReg16( card, i, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
+  }
+
+  // Make timer run
+  WriteReg32( card,
+              AMIGUS_WT_TIMER_RELOAD,
+              0xFFffFFff );
+  WriteReg16( card,
+              AMIGUS_WT_TIMER_CONTROL, 
+              AMIGUS_TIMER_START | AMIGUS_TIMER_CONTINOUES );
+
   LOG_V(( "V: Wavetable @ 0x%08lx init'ed\n", card ));
 }
 
@@ -83,7 +104,7 @@ VOID LoadAmiGusWavetableSample( ULONG * source, ULONG target, ULONG size ) {
   LOG_D(( "D: Copied %ld LONGs to 0x%08lx\n", i, target ));
 }
 
-VOID StartAmiGusWavetablePlayback( UBYTE amiGusChannel,
+VOID StartAmiGusWavetablePlayback( UBYTE voice,
                                    ULONG startOffset,
                                    ULONG loopOffset,
                                    ULONG endOffset,
@@ -103,43 +124,47 @@ VOID StartAmiGusWavetablePlayback( UBYTE amiGusChannel,
               | AMIGUS_WT_F_CONTROL_INTERPOLATE
               | playbackFlags;
 
-  // TODO: Obviously, channel allocation/scheduling missing!
-  WriteReg16( card, AMIGUS_WT_CHANNEL_NUMBER, amiGusChannel );
-  WriteReg16( card, AMIGUS_WT_CHANNEL_CONTROL, AMIGUS_WT_F_CONTROL_ALL_OFF );
-
-  LOG_D(( "D: Playback start: 0x%08lx - 0x%08lx, loop 0x%08lx, "
-          "rate 0x%08lx, volume 0x%04lx L 0x%04lx R, "
+  LOG_I(( "I: Start voice 0x%02lx @0x%08lx, "
+          "0x%08lx - 0x%08lx, lo 0x%08lx, "
+          "rate 0x%08lx, vol 0x%04lx L 0x%04lx R, "
           "ADSR 0x%04lx %04lx %04lx %04lx, flags 0x%04lx\n",
+          voice, ReadReg32( card, AMIGUS_WT_TIMER_READ ),
           startOffset, endOffset, loopOffset,
           playbackRate, leftVolume, rightVolume,
           attack, decay, sustain, release, startFlags ));
-  WriteReg32( card, AMIGUS_WT_CHANNEL_START_32BIT, startOffset );
-  WriteReg32( card, AMIGUS_WT_CHANNEL_LOOP_32BIT, loopOffset );
-  WriteReg32( card, AMIGUS_WT_CHANNEL_END_32BIT, endOffset );
-  WriteReg32( card, AMIGUS_WT_CHANNEL_RATE_32BIT, playbackRate );
 
-  // TODO: Rework the below, obviously, state dependent!
-  WriteReg16( card, AMIGUS_WT_CHANNEL_VOLUME_LEFT, leftVolume );
-  WriteReg16( card, AMIGUS_WT_CHANNEL_VOLUME_RIGHT, rightVolume );
+  WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, voice );
+  WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, AMIGUS_WT_F_CONTROL_ALL_OFF );
 
-  WriteReg16( card, AMIGUS_WT_CHANNEL_ATTACK, attack );
-  WriteReg16( card, AMIGUS_WT_CHANNEL_DECAY, decay );
-  WriteReg16( card, AMIGUS_WT_CHANNEL_SUSTAIN, sustain );
-  WriteReg16( card, AMIGUS_WT_CHANNEL_RELEASE, release );
+  WriteReg32( card, AMIGUS_WT_VOICE_START_32BIT, startOffset );
+  WriteReg32( card, AMIGUS_WT_VOICE_LOOP_32BIT, loopOffset );
+  WriteReg32( card, AMIGUS_WT_VOICE_END_32BIT, endOffset );
+  WriteReg32( card, AMIGUS_WT_VOICE_RATE_32BIT, playbackRate );
 
-  WriteReg16( card, AMIGUS_WT_CHANNEL_CONTROL, startFlags );
+  WriteReg16( card, AMIGUS_WT_VOICE_VOLUME_LEFT, leftVolume );
+  WriteReg16( card, AMIGUS_WT_VOICE_VOLUME_RIGHT, rightVolume );
+
+  WriteReg16( card, AMIGUS_WT_VOICE_ATTACK, attack );
+  WriteReg16( card, AMIGUS_WT_VOICE_DECAY, decay );
+  WriteReg16( card, AMIGUS_WT_VOICE_SUSTAIN, sustain );
+  WriteReg16( card, AMIGUS_WT_VOICE_RELEASE, release );
+
+  WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, startFlags );
 }
 
-VOID StopAmiGusWavetablePlayback( UWORD channel ) {
+VOID StopAmiGusWavetablePlayback( UWORD voice ) {
 
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
   APTR card = base->agb_AmiGUS->agus_WavetableBase;
-  UWORD control;
+  UWORD flags;
 
-  WriteReg16( card, AMIGUS_WT_CHANNEL_NUMBER, channel );
-  control = ReadReg16( card, AMIGUS_WT_CHANNEL_CONTROL );
-  control &= ~AMIGUS_WT_F_CONTROL_KEY_ON;
-  WriteReg16( card, AMIGUS_WT_CHANNEL_CONTROL, control );
+  WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, voice );
+  flags = ReadReg16( card, AMIGUS_WT_VOICE_CONTROL );
+  flags &= ~AMIGUS_WT_F_CONTROL_KEY_ON;
+  WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, flags );
 
-  LOG_D(( "D: Stopping with flags 0x%04lx\n", control ));
+  LOG_I(( "I: Stop voice 0x%02lx @0x%08lx, "
+          "flags 0x%04lx\n",
+          voice, ReadReg32( card, AMIGUS_WT_TIMER_READ ),
+          flags ));
 }
