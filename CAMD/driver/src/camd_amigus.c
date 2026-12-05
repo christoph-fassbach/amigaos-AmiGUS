@@ -313,7 +313,7 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
 
     base->agb_CardBase = base->agb_AmiGUS->agus_WavetableBase;
 
-    LOG_D(( "D: AmiGUS_CAMD using Wavetable @ 0x%08lx on %s\n",
+    LOG_I(( "I: AmiGUS_CAMD using Wavetable @ 0x%08lx on %s\n",
             base->agb_CardBase,
             base->agb_AmiGUS->agus_TypeName ));
     InitAmiGus();

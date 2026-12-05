@@ -281,10 +281,10 @@
 #define AMIGUS_WT_INT_BLK_2_CONTROL      0x04
 #define AMIGUS_WT_INT_BLK_3_CONTROL      0x06
 
-#define AMIGUS_WT_INT_BLK_0_ENABLE_0     0x08
-#define AMIGUS_WT_INT_BLK_1_ENABLE_1     0x0a
-#define AMIGUS_WT_INT_BLK_2_ENABLE_2     0x0c
-#define AMIGUS_WT_INT_BLK_3_ENABLE_3     0x0e
+#define AMIGUS_WT_INT_BLK_0_ENABLE       0x08
+#define AMIGUS_WT_INT_BLK_1_ENABLE       0x0a
+#define AMIGUS_WT_INT_BLK_2_ENABLE       0x0c
+#define AMIGUS_WT_INT_BLK_3_ENABLE       0x0e
 
 #define AMIGUS_WT_RESET                  0x18
 
