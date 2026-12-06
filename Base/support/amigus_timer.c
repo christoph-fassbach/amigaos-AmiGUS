@@ -502,37 +502,46 @@ int main(int argc, char const *argv[]) {
   }
 #if 1
   // TODO: Deadlock in PCM test if ever running AFTER the interrupt tests below
+  printf( "\nTest ShortSleep Codec\n" );
   failed |= testShortSleep( card->agus_CodecBase );
+  printf( "\nTest ShortSleep PCM\n" );
   failed |= testShortSleep( card->agus_PcmBase );
+  printf( "\nTest ShortSleep WaveTable\n" );
   failed |= testShortSleep( card->agus_WavetableBase );
 #endif
 #if 1
   // TODO: find out why the below causes a deadlock in short sleep PCM
+  printf( "\nTest ContinousTimer Codec\n" );
   failed |= testContinousTimerInterrupt( card,
                                          AMIGUS_FLAG_CODEC,
                                          card->agus_CodecBase,
                                          owner,
                                          100 );
+  printf( "\nTest ContinousTimer PCM\n" );
   failed |= testContinousTimerInterrupt( card,
                                          AMIGUS_FLAG_PCM,
                                          card->agus_PcmBase,
                                          owner,
                                          300 );
+  printf( "\nTest ContinousTimer WaveTable\n" );
   failed |= testContinousTimerInterrupt( card,
                                          AMIGUS_FLAG_WAVETABLE,
                                          card->agus_WavetableBase,
                                          owner,
                                          600 );
+  printf( "\nTest OneShotTimer Codec\n" );
   failed |= testOneShotTimerInterrupt( card,
                                        AMIGUS_FLAG_CODEC,
                                        card->agus_CodecBase,
                                        owner,
                                        100 );
+  printf( "\nTest OneShotTimer PCM\n" );
   failed |= testOneShotTimerInterrupt( card,
                                        AMIGUS_FLAG_PCM,
                                        card->agus_PcmBase,
                                        owner,
                                        300 );
+  printf( "\nTest OneShotTimer WaveTable\n" );
   failed |= testOneShotTimerInterrupt( card,
                                        AMIGUS_FLAG_WAVETABLE,
                                        card->agus_WavetableBase,
