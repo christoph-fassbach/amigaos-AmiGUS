@@ -52,16 +52,19 @@ VOID InitAmiGus( VOID ) {
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_LEFT, 0xffff );
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_RIGHT, 0xffff );
 
-  // Clear all interrupts
 /*
-  WriteReg16( card, AMIGUS_WT_INT_BLK_3_ENABLE, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_2_ENABLE, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_1_ENABLE, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_0_ENABLE, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_3_CONTROL, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_2_CONTROL, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_1_CONTROL, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  WriteReg16( card, AMIGUS_WT_INT_BLK_0_CONTROL, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
+  TODO: Needs a firmware fix, only works on Mini :(
+  // WriteReg16( card,
+  //             AMIGUS_WT_INT_BLK_0_CONTROL,
+  //             AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
+
+  // Clear all interrupts
+  for ( i = AMIGUS_WT_INT_BLK_3_ENABLE;
+        AMIGUS_WT_INT_BLK_0_CONTROL >= i;
+        i += sizeof( UWORD )) {
+
+    WriteReg16( card, i, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
+  }
 */
 
   // Make timer run
