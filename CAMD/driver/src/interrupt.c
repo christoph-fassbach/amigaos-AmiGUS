@@ -109,6 +109,11 @@ LONG __ASM__ HandleInterrupt( __REG__( a0, APTR data )) {
 
         // Handle the INT as needed
         LOG_INT(( "INT: Voice %02ld ended.\n", voice ));
+
+        // Disable Voice DMA - yep,
+        // this may collide with Play/Stop in amigus_wavetable.c
+        WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, voice );
+        WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, 0 );
         // TODO: Free voice here!
 
         // Take care of return value
