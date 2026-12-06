@@ -56,8 +56,17 @@ VOID InitAmiGus( VOID ) {
   WriteReg16( card,
               AMIGUS_WT_INT_BLK_0_ENABLE,
               AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER
-                                  | AMIGUS_WT_INT_F_BLK_0_ADDR_END
-                                  | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+                                 | AMIGUS_WT_INT_F_BLK_0_ADDR_END
+                                 | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_1_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_2_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_3_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
 
   // Stop the timer
   WriteReg16( card,

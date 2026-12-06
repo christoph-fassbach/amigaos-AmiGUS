@@ -40,6 +40,7 @@ LONG __ASM__ HandleInterrupt( __REG__( a0, APTR data )) {
   if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
 
     ++base->agb_LogMinute;
+
     LOG_INT(( "INT: Timer fired for min %ld remaining 0x%08lx, "
               "control 0x%04lx, enable 0x%04lx\n",
               base->agb_LogMinute,
@@ -49,6 +50,77 @@ LONG __ASM__ HandleInterrupt( __REG__( a0, APTR data )) {
 
     result = 1;
   }
+
+#if 0
+  for ( controlOffset = AMIGUS_WT_INT_BLK_0_CONTROL;
+        AMIGUS_WT_INT_BLK_3_CONTROL >= controlOffset;
+        controlOffset += sizeof( UWORD )) {
+
+    const ULONG block = controlOffset >> 1;
+    const UWORD control = ReadReg16( card, controlOffset );
+    /*
+    TODO: Z2 needs a firmware fix - interrupt enable register cannot be read!
+    const ULONG enableOffset = controlOffset
+                               + AMIGUS_WT_INT_BLK_0_ENABLE
+                               - AMIGUS_WT_INT_BLK_0_CONTROL;
+    const UWORD enable = ReadReg16( card, enableOffset );
+    */
+    UWORD status = /* enable & */ control;
+    UBYTE voice = ( UBYTE )( block << 3 );
+
+    // Delete the interrupt flags ASAP from the AmiGUS
+    WriteReg16( card, controlOffset, control );
+
+    if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
+
+      // Prepare next state of loop
+      status &= ~AMIGUS_WT_INT_F_BLK_0_TIMER;
+
+      // Handle the INT as needed
+      ++base->agb_LogMinute;
+      LOG_I(( "I: Timer fired, min %ld remaining 0x%08lx\n",
+              base->agb_LogMinute,
+              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ )));
+
+      // Take care of return value
+      result = 1;
+    }
+
+    if ( AMIGUS_WT_INT_F_BLK_0_ADDR_END & status ) {
+
+      // Prepare next state of loop
+      status &= ~AMIGUS_WT_INT_F_BLK_0_ADDR_END;
+
+      // Handle the INT as needed
+      LOG_INT(( "INT: Ignoring sample RAM addr overflow for now\n" ));
+
+      // Take care of return value
+      result = 1;
+    }
+
+    if ( status ) {
+
+      LOG_INT(( "INT: status %04lx block %ld voice %ld\n", status, block, voice ));
+    }
+
+    while ( status ) {
+
+      if ( status & 0x0001 ) {
+
+        // Handle the INT as needed
+        LOG_INT(( "INT: Voice %02ld ended.\n", voice ));
+        // TODO: Free voice here!
+
+        // Take care of return value
+        result = 1;
+      }
+
+      // Prepare next state of loop
+      status >>= 1;
+      ++voice;
+    }
+  }
+#endif
 
   return result;
 }
