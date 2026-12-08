@@ -158,6 +158,7 @@ struct AmiGUS_CAMD {
   ReceiveFunctionType           agb_ReceiveFunction;
   APTR                          agb_CAMD_userdata;
 
+  ULONG                         agb_LogMinute;        // Minute the log occoured
   BPTR                          agb_LogFile;       // Debug log file handle
   APTR                          agb_LogMem;        // Debug log memory blob
 };

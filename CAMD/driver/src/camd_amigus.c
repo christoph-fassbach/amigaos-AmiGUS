@@ -26,12 +26,14 @@
 #include <midi/camddevices.h>
 
 #include "amigus_camd.h"
+#include "amigus_hardware.h"
 #include "amigus_wavetable.h"
 #include "amisf.h"
 #include "camd_interpreter.h"
 #include "compiler_extras.h"
 #include "debug.h"
 #include "errors.h"
+#include "interrupt.h"
 #include "progress_dialog.h"
 #include "support.h"
 #include "worker.h"
@@ -316,6 +318,20 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
     LOG_I(( "I: AmiGUS_CAMD using Wavetable @ 0x%08lx on %s\n",
             base->agb_CardBase,
             base->agb_AmiGUS->agus_TypeName ));
+
+    error = AmiGUS_InstallInterrupt( base->agb_AmiGUS,
+                                     AMIGUS_FLAG_WAVETABLE,
+                                     base,
+                                     &( HandleInterrupt ),
+                                     base );
+
+    if ( error ) {
+
+      DisplayError( error );
+      AmiGUS_Expunge();
+      return FALSE;
+    }
+
     InitAmiGus();
   }
 
@@ -329,24 +345,31 @@ VOID __ASM__ __SAVE_DS__ AmiGUS_Expunge( VOID ) {
 
   LOG_D(( "D: AmiGUS_CAMD_Base @ 0x%08lx leaving the building...\n", base ));
 
+  DisposeAmiGus();
+
   FreeAmiSF( base->agb_AmiSf );
   base->agb_AmiSf = NULL;
 
+  // Even if reserve or installing interrupt failed, would not matter at all...
+  AmiGUS_RemoveInterrupt( base->agb_AmiGUS,
+                          AMIGUS_FLAG_WAVETABLE,
+                          base );
+
   // Even if reserve failed, would not matter at all...
-  AmiGUS_FreeCard( AmiGUS_CAMD_Base->agb_AmiGUS,
+  AmiGUS_FreeCard( base->agb_AmiGUS,
                    AMIGUS_FLAG_WAVETABLE,
-                   AmiGUS_CAMD_Base );
+                   base );
 
-  if ( AmiGUS_CAMD_Base->agb_LogFile ) {
+  if ( base->agb_LogFile ) {
 
-    Close( AmiGUS_CAMD_Base->agb_LogFile );
+    Close( base->agb_LogFile );
   }
   /*
   Remember: memory cannot be overwritten if we do not return it. :)
   So... we leak it here... 
-  if ( AmiGUS_CAMD_Base->agb_LogMem ) {
+  if ( base->agb_LogMem ) {
 
-    FreeMem( AmiGUS_CAMD_Base->agb_LogMem, ... );
+    FreeMem( base->agb_LogMem, ... );
   }    
   */
   CloseLib(( struct Library ** ) &WindowBase );
@@ -359,9 +382,9 @@ VOID __ASM__ __SAVE_DS__ AmiGUS_Expunge( VOID ) {
   CloseLib(( struct Library ** ) &DOSBase );
 
 
-  if ( AmiGUS_CAMD_Base ) {
+  if ( base ) {
 
-    FreeMem( AmiGUS_CAMD_Base, sizeof( struct AmiGUS_CAMD ));
+    FreeMem( base, sizeof( struct AmiGUS_CAMD ));
   }
 }
 

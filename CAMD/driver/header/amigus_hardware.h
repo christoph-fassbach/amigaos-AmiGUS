@@ -45,10 +45,11 @@
 #define AMIGUS_TIMER_START               0x8000
 #define AMIGUS_TIMER_STOP                0x0000
 #define AMIGUS_TIMER_ONCE                0x0001
-#define AMIGUS_TIMER_CONTINOUES          0x0000
+#define AMIGUS_TIMER_CONTINOUS           0x0000
 
 /* General time properties - Constants calculated out by C's preprocessor :) */
 
+#define SECONDS_PER_MINUTE               60
 #define MILLIS_PER_SECOND                1000
 #define MICROS_PER_SECOND                1000000
 
@@ -373,6 +374,8 @@
 #define AMIGUS_WT_INT_F_BLK_3_VOICE_29   0x0020
 #define AMIGUS_WT_INT_F_BLK_3_VOICE_30   0x0040
 #define AMIGUS_WT_INT_F_BLK_3_VOICE_31   0x0080
+
+#define AMIGUS_WT_INT_F_ALL_VOICES_MASK  0x00FF
 
 // As above:
 //      AMIGUS_INT_F_SET                 0x8000

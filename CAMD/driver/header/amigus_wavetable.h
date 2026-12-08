@@ -28,6 +28,7 @@
  *****************************************************************************/
 
 VOID InitAmiGus( VOID );
+VOID DisposeAmiGus( VOID );
 
 // Size in byte!
 // data needs to be long aligned unfortunately...

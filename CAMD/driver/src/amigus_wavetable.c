@@ -30,7 +30,7 @@
 VOID InitAmiGus( VOID ) {
 
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
-  APTR card = base->agb_AmiGUS->agus_WavetableBase;
+  APTR card = base->agb_CardBase;
   WORD i;
 
   // Clear WaveTable RAM FIFO Logic
@@ -52,30 +52,53 @@ VOID InitAmiGus( VOID ) {
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_LEFT, 0xffff );
   WriteReg16( card, AMIGUS_WT_MASTER_VOLUME_RIGHT, 0xffff );
 
-/*
-  TODO: Needs a firmware fix, only works on Mini :(
-  // WriteReg16( card,
-  //             AMIGUS_WT_INT_BLK_0_CONTROL,
-  //             AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
+  // Disable wavetable Interrupts
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_0_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER
+                                  | AMIGUS_WT_INT_F_BLK_0_ADDR_END
+                                  | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
 
-  // Clear all interrupts
-  for ( i = AMIGUS_WT_INT_BLK_3_ENABLE;
-        AMIGUS_WT_INT_BLK_0_CONTROL >= i;
-        i += sizeof( UWORD )) {
-
-    WriteReg16( card, i, AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_ALL );
-  }
-*/
-
-  // Make timer run
+  // Stop the timer
+  WriteReg16( card,
+              AMIGUS_WT_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Clear left over timer interrupt status flags
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_0_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
+  // Continoues mode - set reload, then start timer
   WriteReg32( card,
               AMIGUS_WT_TIMER_RELOAD,
-              0xFFffFFff );
+              SECONDS_PER_MINUTE * AMIGUS_TIMER_CLOCK );
   WriteReg16( card,
-              AMIGUS_WT_TIMER_CONTROL, 
-              AMIGUS_TIMER_START | AMIGUS_TIMER_CONTINOUES );
+              AMIGUS_WT_TIMER_CONTROL,
+              AMIGUS_TIMER_START | AMIGUS_TIMER_CONTINOUS );
+  // Enable interrupt for timer again
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_0_ENABLE,
+              AMIGUS_INT_F_SET | AMIGUS_WT_INT_F_BLK_0_TIMER );
 
   LOG_V(( "V: Wavetable @ 0x%08lx init'ed\n", card ));
+}
+
+VOID DisposeAmiGus( VOID ) {
+
+  struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
+  APTR card = base->agb_CardBase;
+
+  // Stop timer
+  WriteReg16( card,
+              AMIGUS_WT_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Disable timer interrupt
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_0_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
+  // Clear left over timer interrupt status flags
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_0_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
 }
 
 VOID LoadAmiGusWavetableSample( ULONG * source, ULONG target, ULONG size ) {
@@ -125,7 +148,7 @@ VOID StartAmiGusWavetablePlayback( UBYTE voice,
                                    UWORD release ) {
 
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
-  APTR card = base->agb_AmiGUS->agus_WavetableBase;
+  APTR card = base->agb_CardBase;
   const UWORD startFlags = AMIGUS_WT_F_CONTROL_START
               | AMIGUS_WT_F_CONTROL_KEY_ON
               | AMIGUS_WT_F_CONTROL_INTERPOLATE
