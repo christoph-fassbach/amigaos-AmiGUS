@@ -245,6 +245,10 @@ VOID debug_mprintf( STRPTR format, ... ) {
     }
     if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
 
+      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x46000000 );
+    }
+    if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
+
       size = ( 2 << 19 ) - 4;
       AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x00400000 );
     }

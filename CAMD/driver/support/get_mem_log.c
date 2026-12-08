@@ -165,6 +165,12 @@ int main( int argc, char const *argv[] ) {
     printf( " ... Zorro III : 0x%08lx\n", startAddress );
     found = CheckStartAddress( startAddress );
   }
+    if ( !( found )) {
+
+    startAddress = 0x46000000;
+    printf( " ... Warp1260 : 0x%08lx\n", startAddress );
+    found = CheckStartAddress( startAddress );
+  }
   if ( !( found )) {
 
     LONG memStart[ 32 ];
