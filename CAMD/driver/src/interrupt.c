@@ -58,9 +58,9 @@ LONG __ASM__ HandleInterrupt( __REG__( a0, APTR data )) {
         // Handle the INT as needed
         ++base->agb_LogMinute;
 
-        LOG_I(( "I: Timer fired @min %ld-0x%08lx\n",
-                base->agb_LogMinute,
-                ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ )));
+        LOG_INT(( "INT: Timer fired @min %ld-0x%08lx\n",
+                  base->agb_LogMinute,
+                  ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ )));
 
         // Take care of return value
         result = 1;
