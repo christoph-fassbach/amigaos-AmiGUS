@@ -40,7 +40,7 @@ VOID InitAmiGus( VOID ) {
   for ( i = 0; i < 32; ++i ) {
 
     WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, i );
-    WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, 0x0000 );
+    WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, AMIGUS_WT_F_CONTROL_ALL_OFF );
     WriteReg32( card, AMIGUS_WT_VOICE_START_32BIT, 0x00000000 );
     WriteReg32( card, AMIGUS_WT_VOICE_LOOP_32BIT, 0x00000000 );
     WriteReg32( card, AMIGUS_WT_VOICE_END_32BIT, 0x00000000 );
@@ -95,19 +95,49 @@ VOID DisposeAmiGus( VOID ) {
 
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
   APTR card = base->agb_CardBase;
+  WORD i;
+
+  // Flush all WaveTable voices
+  for ( i = 0; i < 32; ++i ) {
+
+    WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, i );
+    WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, AMIGUS_WT_F_CONTROL_ALL_OFF );
+  }
 
   // Stop timer
   WriteReg16( card,
               AMIGUS_WT_TIMER_CONTROL,
               AMIGUS_TIMER_STOP );
-  // Disable timer interrupt
+  // Disable all interrupts
   WriteReg16( card,
               AMIGUS_WT_INT_BLK_0_ENABLE,
-              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
-  // Clear left over timer interrupt status flags
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER
+                                 | AMIGUS_WT_INT_F_BLK_0_ADDR_END
+                                 | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_1_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_2_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_3_ENABLE,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  // Clear all left over interrupt status flags
   WriteReg16( card,
               AMIGUS_WT_INT_BLK_0_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER
+                                 | AMIGUS_WT_INT_F_BLK_0_ADDR_END
+                                 | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_1_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_2_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
+  WriteReg16( card,
+              AMIGUS_WT_INT_BLK_3_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_ALL_VOICES_MASK );
 }
 
 VOID LoadAmiGusWavetableSample( ULONG * source, ULONG target, ULONG size ) {

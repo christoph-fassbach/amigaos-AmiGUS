@@ -32,100 +32,81 @@ LONG __ASM__ HandleInterrupt( __REG__( a0, APTR data )) {
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
   APTR card = base->agb_AmiGUS->agus_WavetableBase;
   LONG result = 0;
+  BYTE voice;
+  WORD block;
 
-  const UWORD control = ReadReg16( card, AMIGUS_WT_INT_BLK_0_CONTROL );
-  const UWORD enable = ReadReg16( card, AMIGUS_WT_INT_BLK_0_ENABLE ); // Not readable!
-  const UWORD status = enable & control;
+  for ( block = 0; block <= 3; ++block ) {
 
-  if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
+    const ULONG controlAddress = block << 1;
+    const ULONG enableAddress = AMIGUS_WT_INT_BLK_0_ENABLE + ( block << 1 );
 
-    ++base->agb_LogMinute;
+    const UWORD control = ReadReg16( card, controlAddress );
+    const UWORD enable = ReadReg16( card, enableAddress );
+    UWORD status = enable & control;
 
-    LOG_INT(( "INT: Timer fired for min %ld remaining 0x%08lx, "
-              "control 0x%04lx, enable 0x%04lx\n",
-              base->agb_LogMinute,
-              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              control, enable ));
-    WriteReg16( card, AMIGUS_WT_INT_BLK_0_CONTROL, status );
+    if ( !( status )) {
 
-    result = 1;
-  }
-
-#if 0
-  for ( controlOffset = AMIGUS_WT_INT_BLK_0_CONTROL;
-        AMIGUS_WT_INT_BLK_3_CONTROL >= controlOffset;
-        controlOffset += sizeof( UWORD )) {
-
-    const ULONG block = controlOffset >> 1;
-    const UWORD control = ReadReg16( card, controlOffset );
-    /*
-    TODO: Z2 needs a firmware fix - interrupt enable register cannot be read!
-    const ULONG enableOffset = controlOffset
-                               + AMIGUS_WT_INT_BLK_0_ENABLE
-                               - AMIGUS_WT_INT_BLK_0_CONTROL;
-    const UWORD enable = ReadReg16( card, enableOffset );
-    */
-    UWORD status = /* enable & */ control;
-    UBYTE voice = ( UBYTE )( block << 3 );
-
-    // Delete the interrupt flags ASAP from the AmiGUS
-    WriteReg16( card, controlOffset, control );
-
-    if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
-
-      // Prepare next state of loop
-      status &= ~AMIGUS_WT_INT_F_BLK_0_TIMER;
-
-      // Handle the INT as needed
-      ++base->agb_LogMinute;
-      LOG_I(( "I: Timer fired, min %ld remaining 0x%08lx\n",
-              base->agb_LogMinute,
-              ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ )));
-
-      // Take care of return value
-      result = 1;
+      continue;
     }
 
-    if ( AMIGUS_WT_INT_F_BLK_0_ADDR_END & status ) {
+    LOG_INT(( "INT: Block %ld, control 0x%04lx, enable 0x%04lx\n",
+              block, control, enable ));
 
-      // Prepare next state of loop
-      status &= ~AMIGUS_WT_INT_F_BLK_0_ADDR_END;
-
-      // Handle the INT as needed
-      LOG_INT(( "INT: Ignoring sample RAM addr overflow for now\n" ));
-
-      // Take care of return value
-      result = 1;
-    }
-
-    if ( status ) {
-
-      LOG_INT(( "INT: status %04lx block %ld voice %ld\n", status, block, voice ));
-    }
-
-    while ( status ) {
-
-      if ( status & 0x0001 ) {
+    if ( 0 == block ) {
+      if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
 
         // Handle the INT as needed
-        LOG_INT(( "INT: Voice %02ld ended.\n", voice ));
+        ++base->agb_LogMinute;
 
-        // Disable Voice DMA - yep,
-        // this may collide with Play/Stop in amigus_wavetable.c
-        WriteReg16( card, AMIGUS_WT_VOICE_NUMBER, voice );
-        WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, 0 );
-        // TODO: Free voice here!
+        LOG_INT(( "INT: Timer fired for min %ld remaining 0x%08lx\n",
+                  base->agb_LogMinute,
+                  ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ )));
 
         // Take care of return value
         result = 1;
       }
+      if ( AMIGUS_WT_INT_F_BLK_0_ADDR_END & status ) {
 
-      // Prepare next state of loop
-      status >>= 1;
-      ++voice;
+        // Handle the INT as needed
+        LOG_INT(( "INT: Ignoring sample RAM addr overflow for now\n" ));
+
+        // Take care of return value
+        result = 1;
+      }
+      WriteReg16( card,
+                  controlAddress,
+                  AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER 
+                                     | AMIGUS_WT_INT_F_BLK_0_ADDR_END );
     }
+
+    // Just ignore all other crap potentially left. :)
+    status &= AMIGUS_WT_INT_F_ALL_VOICES_MASK;
+    voice = block << 3;
+
+    if ( status ) {
+
+      // Delete control flags bringing us here, and only those.
+      WriteReg16( card, controlAddress, AMIGUS_INT_F_CLEAR | status );
+
+      do {
+        if ( status & 0x0001 ) {
+
+          // Handle the INT as needed
+          LOG_INT(( "INT: Voice %02ld ended.\n", voice ));
+
+          // TODO: Free voice here!
+        }
+
+        // Prepare next state of loop
+        status >>= 1;
+        ++voice;
+      } while ( status );
+
+      // Take care of return value
+      result = 1;
+    }
+    LOG_INT(( "INT: Max voice considered %ld.\n", voice ));
   }
-#endif
 
   return result;
 }
