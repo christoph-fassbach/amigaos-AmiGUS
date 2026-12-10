@@ -235,7 +235,7 @@ VOID StopAmiGusWavetablePlayback( UWORD voice ) {
 
   LOG_I(( "I: Stop voice 0x%02lx @min %ld-0x%08lx, "
           "flags 0x%04lx\n",
-          voice, voice, base->agb_LogMinute,
+          voice, base->agb_LogMinute,
           ReadReg32( card, AMIGUS_WT_TIMER_READ ),
           flags ));
 }
