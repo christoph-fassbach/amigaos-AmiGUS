@@ -193,12 +193,13 @@ VOID StartAmiGusWavetablePlayback( UBYTE voice,
               | AMIGUS_WT_F_CONTROL_INTERPOLATE
               | playbackFlags;
 
-  LOG_I(( "I: Start voice 0x%02lx @min %ld-0x%08lx, "
-          "0x%08lx - 0x%08lx, lo 0x%08lx, "
-          "rate 0x%08lx, vol 0x%04lx L 0x%04lx R, "
-          "ADSR 0x%04lx %04lx %04lx %04lx, flags 0x%04lx\n",
-          voice, base->agb_LogMinute,
-          ReadReg32( card, AMIGUS_WT_TIMER_READ ),
+  LOG_I(( "I: @min %ld-0x%08lx "
+          "Start_Voice vc %ld "
+          "so 0x%08lx eo 0x%08lx lo 0x%08lx "
+          "rt 0x%08lx, vL 0x%04lx vR 0x%04lx "
+          "At 0x%04lx De 0x%04lx Su 0x%04lx Re 0x%04lx fl 0x%04lx\n",
+          base->agb_LogMinute, ReadReg32( card, AMIGUS_WT_TIMER_READ ),
+          voice, 
           startOffset, endOffset, loopOffset,
           playbackRate, leftVolume, rightVolume,
           attack, decay, sustain, release, startFlags ));
@@ -233,9 +234,10 @@ VOID StopAmiGusWavetablePlayback( UWORD voice ) {
   flags &= ~AMIGUS_WT_F_CONTROL_KEY_ON;
   WriteReg16( card, AMIGUS_WT_VOICE_CONTROL, flags );
 
-  LOG_I(( "I: Stop voice 0x%02lx @min %ld-0x%08lx, "
-          "flags 0x%04lx\n",
-          voice, base->agb_LogMinute,
-          ReadReg32( card, AMIGUS_WT_TIMER_READ ),
+  LOG_I(( "I: @min %ld-0x%08lx "
+          "Stop_Voice vc %ld "
+          "fl 0x%04lx\n",
+          base->agb_LogMinute, ReadReg32( card, AMIGUS_WT_TIMER_READ ),
+          voice,
           flags ));
 }

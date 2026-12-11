@@ -361,11 +361,11 @@ VOID AmiGusNoteOff( struct MidiMessage * midiMessage ) {
   UBYTE velocity = midiMessage->mm_Data1;
   UBYTE amigusChannelId = FreeAmiGusChannel( midiChannelId, note, velocity );
 
-  LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-          "NoteOff n %2ld v %2ld\n",
-          midiChannelId, base->agb_LogMinute,
+  LOG_I(( "I: @min %ld-0x%08lx "
+          "NoteOff ch %ld no %ld ve %ld\n",
+          base->agb_LogMinute,
           ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-          note, velocity ));
+          midiChannelId, note, velocity ));
 
   if ( 0xFF == amigusChannelId ) {
 
@@ -410,11 +410,11 @@ VOID AmiGusNoteOn( struct MidiMessage * midiMessage ) {
 
   // TODO: Sample handling
 
-  LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-          "NoteOn n %2ld b %2ld p %2ld v %2ld\n",
-          midiChannelId, base->agb_LogMinute,
+  LOG_I(( "I: @min %ld-0x%08lx "
+          "NoteOn ch %ld no %ld ve %ld ba %ld pr %ld\n",
+          base->agb_LogMinute,
           ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-          note, bank, preset, velocity ));
+          midiChannelId, note, velocity, bank, preset ));
 
   StartAmiGusWavetablePlayback( amigusChannelId,
                                 sfSample->asfs_StartOffset,
@@ -443,11 +443,11 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Bank Select MSB
 
-      LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-              "select bank MSB %2ld\n",
-              midiMessage->mm_Channel, base->agb_LogMinute,
+      LOG_I(( "I: @min %ld-0x%08lx "
+              "SelectBankMSB ch %ld ba %ld\n",
+              base->agb_LogMinute,
               ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              midiMessage->mm_Data1 ));
+              midiMessage->mm_Channel, midiMessage->mm_Data1 ));
 
       channel->mcs_Bank &= 0x7F;
       channel->mcs_Bank |= ((( UWORD ) midiMessage->mm_Data1 ) << 7 );
@@ -461,11 +461,11 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Channel Volume MSB
 
-      LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-              "select volume MSB %2ld\n",
-              midiMessage->mm_Channel, base->agb_LogMinute,
+      LOG_I(( "I: @min %ld-0x%08lx "
+              "SelectVolumeMSB ch %ld vo %ld\n",
+              base->agb_LogMinute,
               ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              midiMessage->mm_Data1 ));
+              midiMessage->mm_Channel, midiMessage->mm_Data1 ));
 
       channel->mcs_Volume = midiMessage->mm_Data1;
 
@@ -479,11 +479,11 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // and pp.13/18:
       // 00 = hard left, 64 (40H) = center, and 127 (7FH) = hard right
 
-      LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-              "set panning MSB %2ld\n",
-              midiMessage->mm_Channel, base->agb_LogMinute,
+      LOG_I(( "I: @min %ld-0x%08lx "
+              "SetPanningMSB ch %ld ba %ld\n",
+              base->agb_LogMinute,
               ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              midiMessage->mm_Data1 ));
+              midiMessage->mm_Channel, midiMessage->mm_Data1 ));
       channel->mcs_Panning = midiMessage->mm_Data1;
 
       return TRUE;
@@ -493,11 +493,11 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       // See MIDI 1.0 Detailed Specification
       // T-3 p.75 - Bank Select LSB
 
-      LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-              "select bank LSB %2ld\n",
-              midiMessage->mm_Channel, base->agb_LogMinute,
+      LOG_I(( "I: @min %ld-0x%08lx "
+              "SelectBankLSB ch %ld ba %ld\n",
+              base->agb_LogMinute,
               ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              midiMessage->mm_Data1 ));
+              midiMessage->mm_Channel, midiMessage->mm_Data1 ));
 
       channel->mcs_Bank &= 0x80;
       channel->mcs_Bank |= midiMessage->mm_Data1;
@@ -521,11 +521,11 @@ BOOL AmiGusControlChange( struct MidiMessage * midiMessage ) {
       struct AmiGusChannelState * state;
       UBYTE i;
 
-      LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-              "stop all via %2ld\n",
-              midiMessage->mm_Channel, base->agb_LogMinute,
+      LOG_I(( "I: @min %ld-0x%08lx "
+              "StopAll ch %ld via %ld\n",
+              base->agb_LogMinute,
               ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-              midiMessage->mm_Data0 ));
+              midiMessage->mm_Channel, midiMessage->mm_Data0 ));
 
       for ( i = 0; 32 > i; ++i ) {
 
@@ -561,11 +561,11 @@ VOID AmiGusProgramChange( struct MidiMessage * midiMessage ) {
   struct MidiChannelState * channel =
     &( base->agb_MidiChannelState[ midiMessage->mm_Channel ]);
 
-  LOG_I(( "I: Channel %2ld @min %ld-0x%08lx "
-          "select preset %2ld\n",
-          midiMessage->mm_Channel, base->agb_LogMinute,
+  LOG_I(( "I: @min %ld-0x%08lx "
+          "SelectPreset ch %ld pr %ld\n",
+          base->agb_LogMinute,
           ReadReg32( base->agb_CardBase, AMIGUS_WT_TIMER_READ ),
-          midiMessage->mm_Data0 ));
+          midiMessage->mm_Channel, midiMessage->mm_Data0 ));
 
   channel->mcs_Preset = midiMessage->mm_Data0;  
 }
