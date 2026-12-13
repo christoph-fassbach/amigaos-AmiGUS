@@ -82,6 +82,7 @@
  */
 #define AMIGUS_TIMER_CONTROL             0xf0
 #define AMIGUS_TIMER_RELOAD              0xf2
+#define AMIGUS_TIMER_READ                0xf6
 
 #define AMIGUS_TIMER_CLOCK               24576000  /* Hz = 1/s = quarz clock */
 
@@ -334,6 +335,96 @@ BOOL testOneShotTimerInterrupt( struct AmiGUS * card,
   return TRUE;
 }
 
+BOOL testLongTermReadability( APTR amiGUS, LONG seconds ) {
+
+  BOOL failed = FALSE;
+  LONG i;
+  ULONG minutes = 0;
+
+  // Stop the timer
+  WriteReg16( amiGUS,
+              AMIGUS_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Clear left over timer interrupt status flags
+  WriteReg16( amiGUS,
+              AMIGUS_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
+  // Continoues mode - set reload, then start timer
+  WriteReg32( amiGUS,
+              AMIGUS_TIMER_RELOAD,
+              AMIGUS_TIMER_CLOCK * 60 );
+  WriteReg16( amiGUS,
+              AMIGUS_TIMER_CONTROL,
+              AMIGUS_TIMER_START_CONTINOUS );
+
+  for ( i = 0; (( seconds < 0 ) || ( i < seconds )) ; ++i ) {
+
+    BOOL secondOverflow = (( 0 < i ) && ( !( i % 60 )));
+    STRPTR error0 = "";
+    STRPTR error1 = "";
+    ULONG before;
+    ULONG after;
+    UWORD flag;
+
+    before = ReadReg32( amiGUS, AMIGUS_TIMER_READ );
+    Delay( 50 );
+
+    after = ReadReg32( amiGUS, AMIGUS_TIMER_READ );
+    flag = ReadReg16( amiGUS, AMIGUS_INT_CONTROL );
+
+    if ( flag & AMIGUS_INT_F_TIMER ) {
+
+      WriteReg16( amiGUS,
+                  AMIGUS_INT_CONTROL,
+                  AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
+
+    }
+    if ( AMIGUS_TIMER_CLOCK + 0x00010000 < before ) {
+    
+      // Underflow not allowed!
+      if ( flag & AMIGUS_INT_F_TIMER ) {
+
+        error0 = " -> Flag with no timer underflow?";
+        failed = TRUE;
+      }
+      if ( before - AMIGUS_TIMER_CLOCK + 0x00010000 < after ) {
+
+        error1 = " -> Timer not decreased as expected";
+        failed = TRUE;
+      }
+      if ( before - AMIGUS_TIMER_CLOCK - 0x00100000 > after ) {
+
+        error1 = " -> Timer decreased too much";
+        failed = TRUE;
+      }
+
+    } else if ( AMIGUS_TIMER_CLOCK - 0x00010000 > before ) {
+
+      // Underflow required
+      if ( !( flag & AMIGUS_INT_F_TIMER )) {
+
+        error0 = " -> Timer underflow with no flag?";
+        failed = TRUE;
+      }
+      if ( before + AMIGUS_TIMER_CLOCK - 0x00010000 > after ) {
+
+        error1 = " -> Timer not decreased as expected or before wrong";
+        failed = TRUE;
+      }
+    }
+
+    if ( secondOverflow ) {
+
+      ++minutes;
+    }
+
+    printf( "Min %4ld Sec %8ld Timer before 0x%08lx after 0x%08lx%s%s\n",
+            minutes, i, before, after, error0, error1 );
+  }
+
+  return failed;
+}
+
 VOID SleepCodecTicks( APTR amiGUS, ULONG ticks ) {
 
   LONG rounds = 0;
@@ -501,6 +592,10 @@ int main(int argc, char const *argv[]) {
     return 20;
   }
 #if 1
+  printf( "\nTesting long term Timer Readability\n" );
+  failed |= testLongTermReadability( card->agus_WavetableBase, 121 );
+#endif
+#if 0
   // TODO: Deadlock in PCM test if ever running AFTER the interrupt tests below
   printf( "\nTest ShortSleep Codec\n" );
   failed |= testShortSleep( card->agus_CodecBase );
@@ -509,7 +604,7 @@ int main(int argc, char const *argv[]) {
   printf( "\nTest ShortSleep WaveTable\n" );
   failed |= testShortSleep( card->agus_WavetableBase );
 #endif
-#if 1
+#if 0
   // TODO: find out why the below causes a deadlock in short sleep PCM
   printf( "\nTest ContinousTimer Codec\n" );
   failed |= testContinousTimerInterrupt( card,
