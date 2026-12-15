@@ -279,16 +279,25 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
 #if 1
 
   Forbid();
+  error = EAmiGUSNotFound;
   do {
+
+    ULONG firmwareRevision;
+    UWORD typeId;
 
     base->agb_AmiGUS = AmiGUS_FindCard( base->agb_AmiGUS );
     if ( !( base->agb_AmiGUS )) {
 
-      error = EAmiGUSNotFound;
       continue;
     }
-    if ( AMIGUS_CAMD_FIRMWARE_MINIMUM >
-      base->agb_AmiGUS->agus_FirmwareRev ) {
+
+    typeId = base->agb_AmiGUS->agus_TypeId;
+    firmwareRevision = base->agb_AmiGUS->agus_FirmwareRev;
+
+    if ((( AmiGUS_Zorro2 == typeId )
+        && ( AMIGUS_CAMD_MIN_FIRMWARE > firmwareRevision ))
+      || (( AmiGUS_mini == typeId )
+        && ( AMIGUS_MINI_CAMD_MIN_FIRMWARE > firmwareRevision ))) {
 
       error = EAmiGUSFirmwareOutdated;
       continue;

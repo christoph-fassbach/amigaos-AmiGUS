@@ -42,15 +42,20 @@
                           STR( LIB_COMPILER )" "STR( LIB_HOST )
 
 /*
- * Minimum firmware required to use this version of the CAMD MIDI driver,
- * e.g. the codec part's timer came late in the process to ditch
- * the AmigaOS 2.0/v36 requirement.
+ * Minimum firmwares required to use this version of the CAMD MIDI driver,
+ * e.g. the WaveTable part's timer was problematic before.
  */
-#define AMIGUS_CAMD_FIRMWARE_MINIMUM ( ( 2025 << 20 ) /* year   */ \
-                                     + (    3 << 16 ) /* month  */ \
-                                     + (   24 << 11 ) /* day    */ \
-                                     + (   21 <<  6 ) /* hour   */ \
-                                     + (   38 <<  0 ) /* minute */ )
+#define AMIGUS_CAMD_MIN_FIRMWARE         ( ( 2026 << 20 ) /* year   */ \
+                                         + (    3 << 16 ) /* month  */ \
+                                         + (   24 << 11 ) /* day    */ \
+                                         + (    9 <<  6 ) /* hour   */ \
+                                         + (   20 <<  0 ) /* minute */ )
+
+#define AMIGUS_MINI_CAMD_MIN_FIRMWARE    ( ( 2026 << 20 ) /* year   */ \
+                                         + (   12 << 16 ) /* month  */ \
+                                         + (   13 << 11 ) /* day    */ \
+                                         + (   18 <<  6 ) /* hour   */ \
+                                         + (   45 <<  0 ) /* minute */ )
 
 /*
  * If logging to memory is activated, this is used to mark the start
