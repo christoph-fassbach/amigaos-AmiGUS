@@ -63,20 +63,48 @@ struct ErrorMessage errors[] = {
   { ENoError, "", "" },
 
   /* Insert errors below. */
+  /* Global errors 1-99 */
   { EWrongDriverCPUVersion, "Wrong driver CPU version for your machine.", "Hmpf" },
+  { EOpenCamdBase, "Can not open camd.library.", "What the ...?" },
   { EOpenDosBase, "Can not open dos.library.", "What the ...?" },
+  { EOpenGfxBase, "Can not open graphics.library.", "What the ...?" },
   { EOpenIntuitionBase, "Can not open intuition.library.", "What the ...?" },
-  { EInvalidCamdVersion, "Unfortunately, only the old CAMD 37.x is supported.", "Sorry" },
-  { EOpenLogFile, "Can not create log file RAM:AmiGUS-CAMD.log.", "Oops!" },
+  { EOpenUtilityBase, "Can not open utility.library.", "What the ...?" },
+  { EOpenDiskfontBase, "Can not open diskfont.library", "What the ...?" },
+
+  { EOpenLogFile, "Can not create log file RAM:CAMD-KEYS.log.", "Oops!" },
   { EAllocateLogMem, "Can not allocate memory blob for extra-dirty logging.", "Meh." },
+
   { EAllocateAmiGUSCAMDToolBase, "No base struct - out of memory!", "Shit!" },
 
+  /* Missing implementation 100-199*/
+
+  /* Hardware errors 200-299 */
   { EAmiGUSNotFound, "AmiGUS card not found.", "Read?" },
   { EAmiGUSDetectError, "AmiGUS card detection mess.", "Damn!" },
   { EAmiGUSFirmwareOutdated, "AmiGUS card firmware outdated.", "Will update, promised!" },
-  
-  { EGadToolsGetVisualInfo, "GadTools failed to get visual info.", ":(" },
-  { ELockPubScreen, "Intuition failed to lock workbench screen.", ";(" },
+
+  /* UI / ReAction related errors 300-399 */
+  { EOpenButtonBase, "Can not load gadgets/button.gadget.", "Fixing ReAction setup!" },
+  { EOpenChooserBase, "Can not load gadgets/chooser.gadget.", "Fixing ReAction setup!" },
+  { EOpenIntegerBase, "Can not load gadgets/integer.gadget.", "Fixing ReAction setup!" },
+  { EOpenLabelBase, "Can not load images/label.image.", "Fixing ReAction setup!" },
+  { EOpenLayoutBase, "Can not load gadgets/layout.gadget.", "Fixing ReAction setup!" },
+  { EOpenListBrowserBase, "Can not load gadgets/listbrowser.gadget.", "Fixing ReAction setup!" },
+  { EOpenScrollerBase, "Can not load gadgets/scroller.gadget.", "Fixing ReAction setup!" },
+  { EOpenSliderBase, "Can not load gadgets/slider.gadget.", "Fixing ReAction setup!" },
+  { EOpenWindowBase, "Can not load window.class.", "Fixing ReAction setup!" },
+
+  { EInitClavierGadgetClass, "Can not initialize ClavierGadget!", "Whuzz?" },
+
+  /* CAMD related errors 400-499 */
+  { EInvalidCamdVersion, "Unfortunately, only the old CAMD 37.x is supported.", "Sorry" },
+  { EMidiInSignalFailed, "Cannot allocate MIDI-IN signal.", "Hm!" },
+  { ENoCamdOutputs, "Cannot find usable CAMD outputs.", "Oh no!" },
+  { ENoMidiNodes, "Cannot find desired CAMD node.", "Search manually!" },
+  { ECreateMidi, "Cannot open CAMD MIDI.", "What now?" },
+  { EAddMidiLink, "Cannot open CAMD MIDI-OUT.", "Irgs" },
+
   /* Insert errors above. */
 
   { EUnknownError, "Unknown error.", "Shit!" }
@@ -199,7 +227,7 @@ VOID DisplayError( ULONG error ) {
 
   if ( IntuitionBase ) {
 
-    STRPTR title = STR( LIB_FILE );
+    STRPTR title = STR( APP_FILE );
     STRPTR message = errors[ i ].iMessage;
     STRPTR button = errors[ i ].iButton;
 #ifdef INCLUDE_VERSION
@@ -233,4 +261,48 @@ LONG C_strlen( STRPTR string ) {
     ++length;
   } 
   return length;
+}
+
+/******************************************************************************
+ * AmigaOS library loading helpers - public functions.
+ *****************************************************************************/
+
+ULONG OpenLib( struct Library ** library,
+               STRPTR name,
+               ULONG version,
+               ULONG error ) {
+
+  *library = OpenLibrary( name, version );
+  if ( *library ) {
+
+    return ENoError;
+  }
+
+  DisplayError( error );
+  return error;
+}
+
+ULONG OpenLibContainer( struct OpenLibContainer * container ) {
+
+  return OpenLib( container->olc_Base,
+                  container->olc_Name,
+                  container->olc_Version,
+                  container->olc_Error );
+}
+
+VOID CloseLib( struct Library ** library ) {
+
+  if (( library ) && ( *library )) {
+
+    CloseLibrary( *library );
+    *library = NULL;
+  }
+}
+
+VOID CloseLibContainer( struct OpenLibContainer * container ) {
+
+  if ( container ) {
+
+    CloseLib( container->olc_Base );
+  }
 }

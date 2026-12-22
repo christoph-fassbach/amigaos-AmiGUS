@@ -22,7 +22,7 @@
 #include <exec/types.h>
 
 /******************************************************************************
- * List / MinList helper macros.
+ * List / MinList helper macros and public functions.
  *****************************************************************************/
 
 /**
@@ -113,5 +113,61 @@ VOID DisplayError( ULONG aError );
  * @return Length of the string.
  */
 LONG C_strlen( STRPTR string );
+
+/******************************************************************************
+ * AmigaOS library loading helpers - public definitions / functions.
+ *****************************************************************************/
+
+/**
+ * Parameter object for OpenLib. 
+ */
+struct OpenLibContainer {
+  APTR olc_Base;      //< Address if the library base pointer, struct Library **
+  STRPTR olc_Name;    //< Name of the library to load
+  ULONG olc_Version;  //< Minimum version of the library required, 0 for any
+  ULONG olc_Error;    //< Error displayed and returned in case of error
+};
+
+/**
+ * Opens an AmigaOS library and makes the base pointer available if successful,
+ * shows an error message otherwise.
+ *
+ * @param library[out] Target address of the library base pointer.
+ * @param name[in] Name/Identifier of the library to load.
+ * @param version[in] Minimum version of the library to load.
+ * @param error[in] Error code to show and return in case of errors.
+ *
+ * @return ENoError = 0 if library was opened successfully, 
+ *         error parameter value otherwise.
+ */
+ULONG OpenLib( struct Library ** library,
+               STRPTR name,
+               ULONG version,
+               ULONG error );
+
+/**
+ * Calls OpenLib (see above) on the parameter object.
+ *
+ * @param container[in/out] Container encapsulating OpenLib's input/output
+ *                          parameters.
+ *
+ * @return OpenLib's return code.
+ */
+ULONG OpenLibContainer( struct OpenLibContainer * container );
+
+/**
+ * Safely closes an AmigaOS library and nullifies the base pointer.
+ *
+ * @param library[in/out] Source and target address of the library base pointer.
+ */
+VOID CloseLib( struct Library ** library );
+
+/**
+ * Calls CloseLib (see above) on the parameter object.
+ *
+ * @param container[in/out] Container encapsulating CloseLib's input/output
+ *                          parameters.
+ */
+VOID CloseLibContainer( struct OpenLibContainer * container );
 
 #endif /* SUPPORT_H */

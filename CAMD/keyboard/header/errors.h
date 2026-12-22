@@ -32,32 +32,14 @@ enum ErrorCodes
   EOpenDosBase,
   EOpenGfxBase,
   EOpenIntuitionBase,
-  EOpenButtonBase,
-  EOpenChooserBase,
-  EOpenIntegerBase,
-  EOpenLabelBase,
-  EOpenLayoutBase,
-  EOpenListBrowserBase,
-  EOpenScrollerBase,
-  EOpenSliderBase,
   EOpenUtilityBase,
   EOpenDiskfontBase,
-  EOpenWindowBase,
-  EOpenReactionBases,
-  EInitClavierGadgetClass,
-  EInvalidCamdVersion,
-  EMidiInSignalFailed,
-  ENoCamdOutputs,
-  ENoMidiNodes,
-  ECreateMidi,
-  EAddMidiLink,
-  ECreateMessagePort,
-  EOpenTestWindow,
+
   EOpenLogFile,
   EAllocateLogMem,
   EAllocateAmiGUSCAMDToolBase,
 
-  /* Missing implementation 100-199*/
+  /* Missing implementation 100-199 */
   ESomethingNotImplemented = 100,  
 
   /* Hardware errors 200-299 */
@@ -65,10 +47,26 @@ enum ErrorCodes
   EAmiGUSDetectError,
   EAmiGUSFirmwareOutdated,
 
-  /* Hardware errors 300-399 */
-  ELockPubScreen = 300,
-  EGadToolsGetVisualInfo,
-  EGadToolsCreateContext,
+  /* UI / ReAction related errors 300-399 */
+  EOpenButtonBase = 300,
+  EOpenChooserBase,
+  EOpenIntegerBase,
+  EOpenLabelBase,
+  EOpenLayoutBase,
+  EOpenListBrowserBase,
+  EOpenScrollerBase,
+  EOpenSliderBase,
+  EOpenWindowBase,
+
+  EInitClavierGadgetClass,
+
+  /* CAMD related errors 400-499 */
+  EInvalidCamdVersion = 400,
+  EMidiInSignalFailed,
+  ENoCamdOutputs,
+  ENoMidiNodes,
+  ECreateMidi,
+  EAddMidiLink,
 
   /* Insert errors above. */
   EUnknownError,

@@ -303,26 +303,24 @@ enum GadgetIds {
   GadgetId_End
 };
 
-ULONG OpenLib( struct Library ** library, STRPTR name, ULONG version, ULONG error ) {
+struct OpenLibContainer dependencyDefinitions[] = {
 
-  *library = OpenLibrary( name, version );
-  if ( *library ) {
-
-    return ENoError;
-  }
-
-  DisplayError( error );
-  return error;
-}
-
-VOID CloseLib( struct Library ** library ) {
-
-  if (( library ) && ( *library )) {
-
-    CloseLibrary( *library );
-    *library = NULL;
-  }
-}
+  { &CamdBase, "camd.library", 37, EOpenCamdBase },
+  { &IntuitionBase, "intuition.library", 36, EOpenIntuitionBase },
+  { &GfxBase, "graphics.library", 36, EOpenGfxBase },
+  { &UtilityBase, "utility.library", 36, EOpenUtilityBase },
+  { &DiskfontBase, "diskfont.library", 36, EOpenDiskfontBase },
+  { &ButtonBase, "gadgets/button.gadget", 0, EOpenButtonBase },
+  { &ChooserBase, "gadgets/chooser.gadget", 0, EOpenChooserBase },
+  { &IntegerBase, "gadgets/integer.gadget", 0, EOpenIntegerBase },
+  { &LabelBase, "images/label.image", 0, EOpenLabelBase },
+  { &LayoutBase, "gadgets/layout.gadget", 0, EOpenLayoutBase },
+  { &ListBrowserBase, "gadgets/listbrowser.gadget", 0, EOpenListBrowserBase },
+  { &ScrollerBase, "gadgets/scroller.gadget", 0, EOpenScrollerBase },
+  { &SliderBase, "gadgets/slider.gadget", 0, EOpenSliderBase },
+  { &WindowBase, "window.class", 0, EOpenWindowBase },
+  { NULL, NULL, 0, ENoError }
+};
 
 VOID CreateChooserLabels( VOID ) {
 
@@ -404,7 +402,9 @@ VOID FreeListLabels( struct List * list ) {
 ULONG Startup( VOID ) {
 
   struct CAMD_Device_Node * node;
-  LONG result;
+  ULONG result;
+  LONG i = 0;
+
   if ( !CAMD_Keyboard_Base ) {
 
     CAMD_Keyboard_Base = AllocMem( sizeof( struct CAMD_Keyboard ), MEMF_ANY | MEMF_CLEAR );
@@ -417,27 +417,21 @@ ULONG Startup( VOID ) {
 
   CAMD_Keyboard_Base->ck_Velocity = 127;
 
-  // TODO: error handling of all the below!
-  OpenLib(( struct Library ** )&CamdBase, "camd.library", 37, EOpenCamdBase );
-  OpenLib(( struct Library ** )&IntuitionBase, "intuition.library", 36, EOpenIntuitionBase );
-  OpenLib(( struct Library ** )&GfxBase, "graphics.library", 36, EOpenGfxBase );
-  OpenLib(( struct Library ** )&UtilityBase, "utility.library", 36, EOpenUtilityBase );
-  OpenLib(( struct Library ** )&DiskfontBase, "diskfont.library", 36, EOpenDiskfontBase );
+  while ( dependencyDefinitions[ i ].olc_Base ) {
 
-  OpenLib(( struct Library ** )&ButtonBase, "gadgets/button.gadget", 0, EOpenButtonBase );
-  OpenLib(( struct Library ** )&ChooserBase, "gadgets/chooser.gadget", 0, EOpenChooserBase );
-  OpenLib(( struct Library ** )&IntegerBase, "gadgets/integer.gadget", 0, EOpenIntegerBase );
-  OpenLib(( struct Library ** )&LabelBase, "images/label.image", 0, EOpenLabelBase );
-  OpenLib(( struct Library ** )&LayoutBase, "gadgets/layout.gadget", 0, EOpenLayoutBase );
-  OpenLib(( struct Library ** )&ListBrowserBase, "gadgets/listbrowser.gadget", 0, EOpenListBrowserBase );
-  OpenLib(( struct Library ** )&ScrollerBase, "gadgets/scroller.gadget", 0, EOpenScrollerBase );
-  OpenLib(( struct Library ** )&SliderBase, "gadgets/slider.gadget", 0, EOpenSliderBase );
-  OpenLib(( struct Library ** )&WindowBase, "window.class", 0, EOpenWindowBase );
+    result = OpenLibContainer( &( dependencyDefinitions[ i ]));
+    if ( result ) {
+
+      return result;
+    }
+    ++i;
+  }
 
   ClavierGadgetClass = InitClavierGadgetClass();
   if ( !( ClavierGadgetClass )) {
 
     DisplayError( EInitClavierGadgetClass );
+    return EInitClavierGadgetClass;
   }
 
   NEW_LIST( &( CAMD_Keyboard_Base->ck_InputDevices ));
@@ -448,7 +442,6 @@ ULONG Startup( VOID ) {
   if ( CamdBase->lib_Version > 37 ) {
 
     DisplayError( EInvalidCamdVersion );
-
     return EInvalidCamdVersion;
   }
 
@@ -457,6 +450,7 @@ ULONG Startup( VOID ) {
   if ( !result ) {
     
     DisplayError( ENoCamdOutputs );
+    return ENoCamdOutputs;
   }
   CreateChooserLabels();
 
@@ -464,6 +458,7 @@ ULONG Startup( VOID ) {
   if ( !( CAMD_Keyboard_Base->ck_MidiNode )) {
 
     DisplayError( ECreateMidi );
+    return ECreateMidi;
   }
   node =
     ( struct CAMD_Device_Node * )
@@ -471,6 +466,7 @@ ULONG Startup( VOID ) {
   if ( !( node )) {
 
     DisplayError( ENoMidiNodes );
+    return ENoMidiNodes;
   }
   CAMD_Keyboard_Base->ck_MidiLinkOut = OpenMidiOutput(
     CAMD_Keyboard_Base->ck_MidiNode,
@@ -479,6 +475,7 @@ ULONG Startup( VOID ) {
   if ( !( CAMD_Keyboard_Base->ck_MidiLinkOut )) {
 
     DisplayError( EAddMidiLink );
+    return EAddMidiLink;
   }
 
   NEW_LIST( &( CAMD_Keyboard_Base->ck_InstrumentLabels ));
@@ -507,6 +504,8 @@ ULONG Startup( VOID ) {
 
 VOID Cleanup( VOID ) {
 
+  LONG i = 0;
+
   FreeSignal( CAMD_Keyboard_Base->ck_ClavierSignal );
   FreeSignal( CAMD_Keyboard_Base->ck_MidiInSignal );
 
@@ -521,21 +520,12 @@ VOID Cleanup( VOID ) {
   FreeCamdDevices( &( CAMD_Keyboard_Base->ck_OutputDevices ));
   FreeChooserLabels();
 
-  CloseLib(( struct Library ** )&WindowBase );
-  CloseLib(( struct Library ** )&SliderBase );
-  CloseLib(( struct Library ** )&ScrollerBase );
-  CloseLib(( struct Library ** )&ListBrowserBase );
-  CloseLib(( struct Library ** )&LayoutBase );
-  CloseLib(( struct Library ** )&LabelBase );
-  CloseLib(( struct Library ** )&IntegerBase );
-  CloseLib(( struct Library ** )&ChooserBase );
-  CloseLib(( struct Library ** )&ButtonBase );
+  while ( dependencyDefinitions[ i ].olc_Base ) {
 
-  CloseLib(( struct Library ** )&DiskfontBase );
-  CloseLib(( struct Library ** )&UtilityBase );
-  CloseLib(( struct Library ** )&GfxBase );
-  CloseLib(( struct Library ** )&IntuitionBase );
-  CloseLib(( struct Library ** )&CamdBase );
+    CloseLibContainer( &( dependencyDefinitions[ i ]));
+    ++i;
+  }
+
   LOG_I(( "I: " STR( APP_NAME ) " cleanup starting.\n" ));
   if ( CAMD_Keyboard_Base ) {
 
@@ -1207,10 +1197,17 @@ VOID CloseWin( VOID ) {
 
 int main( VOID ) {
 
-  Startup();
-  OpenWin();
-  HandleEvents();
-  CloseWin();
+  LONG error;
+
+  error = Startup();
+  if ( !error ) {
+
+    OpenWin();
+
+    HandleEvents();
+
+    CloseWin();
+  }
   Cleanup();
 
   return ENoError;
