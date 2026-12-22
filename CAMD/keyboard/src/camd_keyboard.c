@@ -500,6 +500,8 @@ ULONG Startup( VOID ) {
   CAMD_Keyboard_Base->ck_ClavierSignal = AllocSignal( -1 );
 
   LOG_I(( "I: " STR( APP_NAME ) " startup complete.\n" ));
+
+  return ENoError;
 }
 
 VOID Cleanup( VOID ) {
