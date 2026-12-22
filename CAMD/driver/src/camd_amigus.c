@@ -317,7 +317,6 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
   if ( error ) {
 
     DisplayError( error );
-    AmiGUS_Expunge();
     return FALSE;
   }
   if ( base->agb_AmiGUS ) {
@@ -337,7 +336,6 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
     if ( error ) {
 
       DisplayError( error );
-      AmiGUS_Expunge();
       return FALSE;
     }
 
