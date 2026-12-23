@@ -404,9 +404,12 @@ APTR __ASM__ __SAVE_DS__ AmiGUS_OpenPort (
 ) {
 
   struct AmiGUS_CAMD * base = AmiGUS_CAMD_Base;
+  LONG showProgressBar = 0;
   LONG amiSfPathVarLength;
   LONG amiSfModeVarLength;
-
+  LONG showProgressBarLength;
+  STRPTR amiSfModeText = ( STRPTR ) &( base->agb_AmiSfMode );
+  STRPTR showProgressBarText = ( STRPTR ) &( showProgressBar );
 
   LOG_D(( "D: OpenPort called for "
           "data=0x%08lx port=%ld txh=0x%08lx rxh=0x%08lx user=0x%08lx\n",
@@ -464,22 +467,37 @@ APTR __ASM__ __SAVE_DS__ AmiGUS_OpenPort (
                                  0 );
 
     amiSfModeVarLength = GetVar( "AmiGUS/CAMD-AmiSF-MODE",
-                                 ( STRPTR ) &( base->agb_AmiSfMode ),
+                                 amiSfModeText,
                                  sizeof( base->agb_AmiSfMode ),
                                  0 );
+
+    showProgressBarLength = GetVar( "AmiGUS/CAMD-AmiSF-PROGRESS",
+                                    showProgressBarText,
+                                    sizeof( showProgressBar ),
+                                    0 );
 
     LOG_D(( "D: AmiSF path var length %ld, is '%s'.\n",
             amiSfPathVarLength, base->agb_AmiSfPath ));
     LOG_D(( "D: AmiSF mode var length %ld, is '%s'.\n",
-            amiSfModeVarLength, ( STRPTR ) &( base->agb_AmiSfMode )));
+            amiSfModeVarLength, amiSfModeText));
+    LOG_D(( "D: Show progress bar var length %ld, is '%s'.\n",
+            showProgressBarLength, showProgressBarText ));
 
+    if ( 0 < showProgressBarLength ) {
+
+      // defaults to 0 aka FALSE as desired anyway :-)
+      StrToLong( showProgressBarText, &( showProgressBar ));
+    }
     if ( 0 < amiSfPathVarLength ) {
 
-      base->agb_ProgressDialog = 
-        CreateProgressDialog( NULL,
-                              "Please wait...",
-                              "Loading AmiSF ...",
-                              "Cancel" );
+      if ( showProgressBar ) {
+
+        base->agb_ProgressDialog = 
+          CreateProgressDialog( NULL,
+                                "Please wait...",
+                                "Loading AmiSF ...",
+                                "Cancel" );
+      }
       ShowProgressDialog( base->agb_ProgressDialog );
 
       base->agb_AmiSf = AllocAmiSFfromFile( base->agb_AmiSfPath,
