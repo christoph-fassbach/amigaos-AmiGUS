@@ -45,10 +45,8 @@ struct ProgressDialog * CreateProgressDialog(
   WORD parentWidth = 100;
   WORD parentHeight =  50;
 
-  struct ProgressDialog * dialog = AllocMem(
-    sizeof( struct ProgressDialog ),
-    MEMF_ANY );
-
+  struct ProgressDialog * dialog = AllocMem( sizeof( struct ProgressDialog ),
+                                             MEMF_ANY );
   if ( !( dialog )) {
 
     return NULL;
@@ -135,6 +133,10 @@ struct ProgressDialog * CreateProgressDialog(
 
 ULONG ShowProgressDialog( struct ProgressDialog * dialog ) {
 
+  if ( !( dialog )) {
+
+    return ENoError;
+  }
   if ( dialog->pd_ParentWindow ) {
   
     Request( &( dialog->pd_LockRequest ), dialog->pd_ParentWindow );
@@ -163,6 +165,10 @@ BOOL HandleProgressDialogTick( struct ProgressDialog * dialog,
   WORD windowMessageCode;
   ULONG windowMessage;
 
+  if ( !( dialog )) {
+
+    return FALSE;
+  }
   SetGadgetAttrs( dialog->pd_ProgressGauge,
                   dialog->pd_ProgressWindow,
                   NULL,
