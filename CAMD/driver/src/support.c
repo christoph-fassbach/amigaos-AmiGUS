@@ -71,11 +71,10 @@ struct ErrorMessage errors[] = {
   { EOpenLogFile, "Can not create log file RAM:AmiGUS-CAMD.log.", "Oops!" },
   { EAllocateLogMem, "Can not allocate memory blob for extra-dirty logging.", "Meh." },
   { EAllocateAmiGUSCAMDBase, "No base struct - out of memory!", "Shit!" },
-  { EAllocateHandle, "No more handles - out of memory!", "Shit!" },
-  { EAllocateBuffer, "No more buffers - out of memory!", "Shit!" },
+
+  { EAmiSfPathNotSet, "AmiSF path not configured!", "Will fix" },
 
   { EAmiGUSNotFound, "AmiGUS card not found.", "Read?" },
-  { EAmiGUSDetectError, "AmiGUS card detection mess.", "Damn!" },
   { EAmiGUSFirmwareOutdated, "AmiGUS card firmware outdated.", "Will update, promised!" },
 
   { AmiGUS_WavetableInUse, "AmiGUS wavetable part is in use by another driver.", "Oops." },

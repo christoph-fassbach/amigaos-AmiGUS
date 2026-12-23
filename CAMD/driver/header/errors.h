@@ -49,26 +49,21 @@ enum ErrorCodes {
   EOpenLogFile,
   EAllocateLogMem,
   EAllocateAmiGUSCAMDToolBase,
-  EHandleUnknown,
+
   EAllocateAmiGUSCAMDBase,
-  EAllocateInterrupt,
-  EAllocateHandle,
-  EAllocateBuffer,
-  EDriverInUse,
-  EDriverNotInUse,
   EWorkerProcessCreationFailed,
   EWorkerProcessDied,
   EWorkerProcessSignalsFailed,
   EMainProcessSignalsFailed,
+
+  EAmiSfPathNotSet,
+
   EAmiGUSNotFound,
-  EAmiGUSDetectError,
   EAmiGUSFirmwareOutdated,
   ENoMidiNodes,
   ECreateMidi,
   EAddMidiLink,
-  ENoAmigusFound,
-  ENoAmigusNoRetry,
-  ENoAmigusRetry,
+
   EAllocateProgressDialog,
 
   /* Missing implementation 100-199*/

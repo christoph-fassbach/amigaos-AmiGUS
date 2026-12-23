@@ -509,6 +509,11 @@ APTR __ASM__ __SAVE_DS__ AmiGUS_OpenPort (
 
       DisposeProgressDialog( base->agb_ProgressDialog );
       base->agb_ProgressDialog = NULL;
+
+    } else {
+
+      DisplayError( EAmiSfPathNotSet );
+      return NULL;
     }
   } else {
 
