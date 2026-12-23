@@ -190,8 +190,8 @@ VOID debug_mprintf( STRPTR format, ... ) {
   if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
 
     // Yep, defaults to 
-    LONG size = 32 << 20;             // 32MB somewhere
-    APTR where = ( APTR ) 0;          // in 3/4000 CPU board space
+    LONG size = 16 << 20;             // 16MB somewhere
+    LONG where = 0;
 
     if ( errorShown ) {
 
@@ -210,7 +210,7 @@ VOID debug_mprintf( STRPTR format, ... ) {
 
       if ( i > 0 ) {
 
-        StrToLong( buffer, ( LONG * ) &where );
+        StrToLong( buffer, &( where ));
       }
 
       i = GetVar( "AmiGUS-CAMD-LOG-SIZE", buffer, sizeof( buffer ), 0 );
@@ -229,27 +229,28 @@ VOID debug_mprintf( STRPTR format, ... ) {
 #endif
     if ( 0 < ( LONG ) where ) {
 
-      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, where );
+      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) where );
+    }
+    for ( where = 0x10000000;
+          (( !( 0x80000000 & where )) && ( !AmiGUS_CAMD_Base->agb_LogMem ));
+          where += 0x01000000 ) {
+
+      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) where );
     }
     if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
 
+      // A3000/4000 CPU Board
+      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x07800000 );
+    }
+    if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
+
+      // A3000/4000 Mainboard
       AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x0a000000 );
     }
     if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
 
-      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x00400000 );
-    }
-    if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
-
-      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x48000000 );
-    }
-    if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
-
-      AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x46000000 );
-    }
-    if ( !AmiGUS_CAMD_Base->agb_LogMem ) {
-
-      size = ( 2 << 19 ) - 4;
+      // Z2 mem
+      size = ( 1 << 20 );
       AmiGUS_CAMD_Base->agb_LogMem = AllocAbs( size, ( APTR ) 0x00400000 );
     }
     if ( AmiGUS_CAMD_Base->agb_LogMem ) {

@@ -150,6 +150,12 @@ int main( int argc, char const *argv[] ) {
 
     printf( "Trying default locations next...\n" );
     startAddress = 0x0a000000;
+    printf( " ... 3000/4000 mainboard: 0x%08lx\n", startAddress );
+    found = CheckStartAddress( startAddress );
+  }
+  if ( !( found )) {
+
+    startAddress = 0x07800000;
     printf( " ... 3000/4000 CPU slot: 0x%08lx\n", startAddress );
     found = CheckStartAddress( startAddress );
   }
@@ -159,16 +165,11 @@ int main( int argc, char const *argv[] ) {
     printf( " ... Zorro II : 0x%08lx\n", startAddress );
     found = CheckStartAddress( startAddress );
   }
-  if ( !( found )) {
+  startAddress = 0x0F000000;
+  while (( !( 0x80000000 & startAddress )) && ( !( found ))) {
 
-    startAddress = 0x48000000;
+    startAddress += 0x01000000;
     printf( " ... Zorro III : 0x%08lx\n", startAddress );
-    found = CheckStartAddress( startAddress );
-  }
-    if ( !( found )) {
-
-    startAddress = 0x46000000;
-    printf( " ... Warp1260 : 0x%08lx\n", startAddress );
     found = CheckStartAddress( startAddress );
   }
   if ( !( found )) {

@@ -69,7 +69,7 @@ SDIR   = src/
 HDIR   = header/
 
 LIB_CPU        ?= 000
-LIB_LOG        ?= FILE_LOG
+LIB_LOG        ?= MEM_LOG
 # NO_LOG
 # SER_LOG
 # FILE_LOG
@@ -272,9 +272,9 @@ get_mem_log:
 	$(CC) $(CFLAGS) support/$@.o support/$@.c
 	$(LD) $(LFLAGS) target/$@ $(LFLAGS1) $(LFLAGST1) support/$@.o $(LFLAGST2)
 	-cp target/$@ ~/Documents/FS-UAE/Shared/CAMD/GetCamdMemLog
-	-curl --netrc --upload-file target/$@       ftp://192.168.0.4/cf0/Expansion/AmiGUS/debug/
-	-curl --netrc --upload-file target/$@       ftp://192.168.0.12/sda4/Expansion/AmiGUS/debug/
-	-curl --netrc --upload-file target/$@       ftp://192.168.0.120/sda0/Expansion/AmiGUS/debug/
+	-curl --netrc --upload-file target/$@       ftp://192.168.0.4/cf0/Expansion/AmiGUS/debug/GetCamdMemLog
+	-curl --netrc --upload-file target/$@       ftp://192.168.0.12/sda4/Expansion/AmiGUS/debug/GetCamdMemLog
+	-curl --netrc --upload-file target/$@       ftp://192.168.0.120/sda0/Expansion/AmiGUS/debug/GetCamdMemLog
 
 camd_lib_check:
 	$(CC) $(CFLAGS) support/$@.o support/$@.c
