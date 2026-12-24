@@ -65,9 +65,16 @@ struct ErrorMessage errors[] = {
   /* Insert errors below. */
   { EWrongDriverCPUVersion, "Wrong driver CPU version for your machine.", "Hmpf" },
   { ELibraryBaseInconsistency, "Library memory somehow damaged, expecting a crash soon.", "Have a nice day!" },
+
   { EOpenDosBase, "Can not open dos.library.", "What the ...?" },
   { EOpenIntuitionBase, "Can not open intuition.library.", "What the ...?" },
   { EOpenAmiGusBase, "Can not open amigus.library.", "Oh No!" },
+
+  { EOpenFuelBase, "Showing no progress bar - fuelgauge.gadget from ClassAct/ReAction missing.", "Will search myself." },
+  { EOpenLabelBase, "Showing no progress bar - label.image from ClassAct/ReAction missing.", "Will find it!" },
+  { EOpenLayoutBase, "Showing no progress bar - layout.gadget from ClassAct/ReAction missing.", "Searching..." },
+  { EOpenWindowBase, "Showing no progress bar - window.class from ClassAct/ReAction missing.", "Turning off" },
+
   { EOpenLogFile, "Can not create log file RAM:AmiGUS-CAMD.log.", "Oops!" },
   { EAllocateLogMem, "Can not allocate memory blob for extra-dirty logging.", "Meh." },
   { EAllocateAmiGUSCAMDBase, "No base struct - out of memory!", "Shit!" },
@@ -255,4 +262,32 @@ VOID DeletePort( struct MsgPort * port ) {
     port->mp_Flags = PA_IGNORE;
   }
   FreeMem( port, sizeof( struct MsgPort ));
+}
+
+/******************************************************************************
+ * AmigaOS library loading helpers - public functions.
+ *****************************************************************************/
+
+ULONG OpenLib( struct Library ** library,
+               STRPTR name,
+               ULONG version,
+               ULONG error ) {
+
+  *library = OpenLibrary( name, version );
+  if ( *library ) {
+
+    return ENoError;
+  }
+
+  DisplayError( error );
+  return error;
+}
+
+VOID CloseLib( struct Library ** library ) {
+
+  if (( library ) && ( *library )) {
+
+    CloseLibrary( *library );
+    *library = NULL;
+  }
 }

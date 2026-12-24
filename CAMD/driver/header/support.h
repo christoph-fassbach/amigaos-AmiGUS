@@ -107,7 +107,51 @@ VOID DisplayError( ULONG aError );
  * Message port support functions that would usually reside in amiga.lib.
  *****************************************************************************/
 
+/**
+ * Allocates and initializes a new message port.
+ *
+ * @param name Public name of the port, or NULL if unnamed.
+ *             Careful, the string is not copied!
+ * @param priority Priority, normally 0.
+ *
+ * @return A new MsgPort structure ready for use,
+ *         or NULL if the port could not be created.
+ */
 struct MsgPort * CreatePort( BYTE * name, LONG priority );
+
+/**
+ * Frees a message port created by CreatePort(...).
+ *
+ * @param port Message port to delete.
+ */
 VOID DeletePort( struct MsgPort * port );
+
+/******************************************************************************
+ * AmigaOS library loading helpers - public definitions / functions.
+ *****************************************************************************/
+
+/**
+ * Opens an AmigaOS library and makes the base pointer available if successful,
+ * shows an error message otherwise.
+ *
+ * @param library[out] Target address of the library base pointer.
+ * @param name[in] Name/Identifier of the library to load.
+ * @param version[in] Minimum version of the library to load.
+ * @param error[in] Error code to show and return in case of errors.
+ *
+ * @return ENoError = 0 if library was opened successfully, 
+ *         error parameter value otherwise.
+ */
+ULONG OpenLib( struct Library ** library,
+               STRPTR name,
+               ULONG version,
+               ULONG error );
+
+/**
+ * Safely closes an AmigaOS library and nullifies the base pointer.
+ *
+ * @param library[in/out] Source and target address of the library base pointer.
+ */
+VOID CloseLib( struct Library ** library );
 
 #endif /* SUPPORT_H */

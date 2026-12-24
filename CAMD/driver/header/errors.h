@@ -29,22 +29,16 @@ enum ErrorCodes {
   /* Global errors 0x0001 - 0x00ff */
   EWrongDriverCPUVersion,
   ELibraryBaseInconsistency,
-  EOpenAmiGusBase,
-  EOpenCamdBase,
+
   EOpenDosBase,
-  EOpenGfxBase,
   EOpenIntuitionBase,
-  EOpenButtonBase,
-  EOpenDoubBasBase,
-  EOpenDoubTransBase,
+  EOpenAmiGusBase,
+
   EOpenFuelBase,
-  EOpenGetFileBase,
   EOpenLabelBase,
   EOpenLayoutBase,
-  EOpenListBrowserBase,
-  EOpenSliderBase,
-  EOpenUtilityBase,
   EOpenWindowBase,
+
   ECreateMessagePort,
   EOpenLogFile,
   EAllocateLogMem,

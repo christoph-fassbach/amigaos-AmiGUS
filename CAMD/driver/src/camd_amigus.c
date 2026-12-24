@@ -176,37 +176,6 @@ struct MidiPortData AmiGUS_MidiPortData = { AmiGUS_ActivateXmit };
  * CAMD MIDI driver's private functions.
  *****************************************************************************/
 
-ULONG OpenLib( struct Library ** library,
-               STRPTR name,
-               ULONG version,
-               ULONG error,
-               BOOL fatal ) {
-
-  *library = OpenLibrary( name, version );
-  if ( *library ) {
-
-    return ENoError;
-  }
-
-  DisplayError( error );
-
-  if ( fatal ) {
-
-    AmiGUS_Expunge();
-  }
-
-  return error;
-}
-
-VOID CloseLib( struct Library ** library ) {
-
-  if (( library ) && ( *library )) {
-
-    CloseLibrary( *library );
-    *library = NULL;
-  }
-}
-
 /******************************************************************************
  * CAMD MIDI driver's "public" function definitions.
  *****************************************************************************/
@@ -215,32 +184,28 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
   __REG__( a6, struct ExecBase * sysBase )
 ) {
 
-  LONG error;
+  LONG error = ENoError;
   struct AmiGUS_CAMD * base;
 
   /* Prevent use of customized library versions on CPUs not targetted. */
 #ifdef _M68060
   if( !(sysBase->AttnFlags & AFF_68060) ) {
 
-    AmiGUS_Expunge();
     return FALSE;
   }
 #elif defined (_M68040)
   if( !(sysBase->AttnFlags & AFF_68040) ) {
 
-    AmiGUS_Expunge();
     return FALSE;
   }
 #elif defined (_M68030)
   if( !(sysBase->AttnFlags & AFF_68030) ) {
 
-    AmiGUS_Expunge();
     return FALSE;
   }
 #elif defined (_M68020)
   if( !(sysBase->AttnFlags & AFF_68020) ) {
 
-    AmiGUS_Expunge();
     return FALSE;
   }
 #endif
@@ -251,30 +216,26 @@ BOOL __ASM__ __SAVE_DS__ AmiGUS_Init(
   if ( !base ) {
 
     DisplayError( EAllocateAmiGUSCAMDBase );
-    AmiGUS_Expunge();
     return FALSE;
   }
   AmiGUS_CAMD_Base = base;
 
-  OpenLib(( APTR )&DOSBase, "dos.library", 34, EOpenDosBase, TRUE );
-  if ( !( DOSBase )) {
+  error |= OpenLib(( struct Library ** )&DOSBase,
+                    "dos.library",
+                    34,
+                    EOpenDosBase );
+  error |= OpenLib(( struct Library ** )&IntuitionBase,
+                    "intuition.library",
+                    34,
+                    EOpenDosBase );
+  error |= OpenLib(( struct Library ** )&AmiGUS_Base,
+                    "amigus.library",
+                    1,
+                    EOpenAmiGusBase );
+  if ( error ) {
 
     return FALSE;
   }
-  OpenLib(( APTR )&IntuitionBase, "intuition.library", 34, EOpenDosBase, TRUE );
-  if ( !( IntuitionBase )) {
-
-    return FALSE;
-  }
-  OpenLib(( APTR )&AmiGUS_Base, "amigus.library", 1, EOpenAmiGusBase, TRUE );
-  if ( !( AmiGUS_Base )) {
-
-    return FALSE;
-  }
-  OpenLib(( struct Library ** ) &FuelGaugeBase, "gadgets/fuelgauge.gadget", 0, EOpenFuelBase, FALSE );
-  OpenLib(( struct Library ** ) &LabelBase, "images/label.image", 0, EOpenLabelBase, FALSE );
-  OpenLib(( struct Library ** ) &LayoutBase, "gadgets/layout.gadget", 0, EOpenLayoutBase, FALSE );
-  OpenLib(( struct Library ** ) &WindowBase, "window.class", 0, EOpenWindowBase, FALSE );
 
 #if 1
 
@@ -492,11 +453,31 @@ APTR __ASM__ __SAVE_DS__ AmiGUS_OpenPort (
 
       if ( showProgressBar ) {
 
-        base->agb_ProgressDialog = 
-          CreateProgressDialog( NULL,
-                                "Please wait...",
-                                "Loading AmiSF ...",
-                                "Cancel" );
+        ULONG error = ENoError;
+
+        error |= OpenLib(( struct Library ** ) &FuelGaugeBase,
+                          "gadgets/fuelgauge.gadget",
+                          0,
+                          EOpenFuelBase );
+        error |= OpenLib(( struct Library ** ) &LabelBase,
+                          "images/label.image",
+                          0,
+                          EOpenLabelBase );
+        error |= OpenLib(( struct Library ** ) &LayoutBase,
+                          "gadgets/layout.gadget",
+                          0,
+                          EOpenLayoutBase );
+        error |= OpenLib(( struct Library ** ) &WindowBase,
+                          "window.class",
+                          0,
+                          EOpenWindowBase );
+        if ( !( error )) {
+
+          base->agb_ProgressDialog = CreateProgressDialog( NULL,
+                                                           "Please wait...",
+                                                           "Loading AmiSF ...",
+                                                           "Cancel" );
+        }
       }
       ShowProgressDialog( base->agb_ProgressDialog );
 
