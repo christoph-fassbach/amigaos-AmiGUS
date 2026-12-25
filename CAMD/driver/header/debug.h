@@ -60,6 +60,36 @@ VOID RawPutChar( BYTE putCh );
 #pragma libcall SysBase RawMayGetChar 1fe 00
 #pragma libcall SysBase RawPutChar    204 01
 
+#elif defined (__GNUC__)
+
+static __inline__ VOID __RawIOInit( VOID * base __asm( "a6" )) {
+  __asm__ volatile ("jsr\t-504(a6)");
+  return;
+}
+//VOID __RawIOInit( __reg( "a6" ) VOID * ) = "\tjsr\t-504(a6)";
+#define RawIOInit() __RawIOInit( SysBase )
+
+static __inline__ LONG __RawMayGetChar( VOID * base __asm( "a6" )) {
+  LONG val;
+  __asm__ volatile ("jsr\t-510(a6); move.l %%d0, %0" : "=r" (val));
+  return val;
+}
+#define RawMayGetChar() __RawMayGetChar( SysBase )
+
+static __inline__ VOID __RawPutChar( VOID * base __asm( "a6" ), BYTE putCh __asm( "d0" )) {
+
+  __asm__ volatile (
+    "jsr -516(%%a6)"
+    : "+d" (putCh)
+    : "a" (base)
+    : "d1", "a0", "a1", "cc", "memory"
+  );
+  return ;
+}
+//VOID __RawPutChar( __reg( "a6" ) VOID *, __reg( "d0" ) BYTE putCh ) \
+  = "\tjsr\t-516(a6)";
+#define RawPutChar( putCh ) __RawPutChar( SysBase, ( putCh ))
+
 #endif
 
 /******************************************************************************

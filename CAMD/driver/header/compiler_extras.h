@@ -38,6 +38,16 @@ extern long getreg(int);
 
 #define REG_D1 1
 
+#elif defined(__GNUC__)
+
+static inline ULONG __GET_REG_D1(void) {
+    ULONG val;
+    __asm__ volatile ("move.l %%d1, %0" : "=r" (val));
+    return val;
+}
+
+#define GET_REG(reg) __GET_ ## reg()
+
 #endif
 
 /**
@@ -49,6 +59,10 @@ extern long getreg(int);
 #define INLINE static 
 
 #elif defined(__SASC)
+
+#define INLINE static __inline
+
+#elif defined(__GNUC__)
 
 #define INLINE static __inline
 
@@ -84,6 +98,16 @@ extern long getreg(int);
 #elif defined(__SASC)
 
 #define AMIGA_INTERRUPT __interrupt
+
+#endif
+
+#if defined(__GNUC__)
+
+#undef NewObject
+static __inline__ APTR NewObject(struct IntuitionBase * IntuitionBase, struct IClass * classPtr, CONST_STRPTR classID, ULONG tagList, ...)
+{
+  return NewObjectA(classPtr, classID, (CONST struct TagItem *) &tagList);
+}
 
 #endif
 

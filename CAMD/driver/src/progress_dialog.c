@@ -16,8 +16,6 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <reaction/reaction_macros.h>
-
 #include <proto/alib.h>
 #include <proto/exec.h>
 #include <proto/fuelgauge.h>
@@ -27,6 +25,8 @@
 #include <proto/layout.h>
 #include <proto/button.h>
 #include <proto/utility.h>
+
+#include <reaction/reaction_macros.h>
 
 #include "progress_dialog.h"
 

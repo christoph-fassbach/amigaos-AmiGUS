@@ -38,7 +38,7 @@
 #define LIBRARY_REVISION  LIB_REVISION
 #define LIBRARY_IDSTRING  STR( LIB_FILE )" "                         \
                           STR( LIB_VERSION )".00"STR( LIB_REVISION ) \
-                          " "LIB_DATE" "STR( LIB_CPU )" "            \
+                          " "STR(LIB_DATE)" "STR( LIB_CPU )" "       \
                           STR( LIB_COMPILER )" "STR( LIB_HOST )
 
 /*

@@ -69,7 +69,7 @@ SDIR   = src/
 HDIR   = header/
 
 LIB_CPU        ?= 000
-LIB_LOG        ?= MEM_LOG
+LIB_LOG        ?= NO_LOG
 # NO_LOG
 # SER_LOG
 # FILE_LOG
@@ -148,7 +148,7 @@ else ifdef USEVBCC
                   -DLIB_REVISION=$(LIB_REVISION)                       \
                   -Fhunk -o
   CFLAGS        = -O2 -c -cpu=68$(LIB_CPU)                             \
-                  -I$(CAMD_INCLUDE) -I$(HDIR)                          \
+                  -I$(CAMD_INCLUDE) -I$(HDIR) -I$(NDK_C_INCLUDE)       \
                   -D__NOLIBBASE__ -D$(LIB_LOG)                         \
                   -DLIB_FILE=$(LIB_FILE) -DLIB_DATE=__AMIGADATE__      \
                   -DLIB_VERSION=$(LIB_VERSION)                         \
@@ -163,6 +163,25 @@ else ifdef USEVBCC
   CC            = vc +aos68k
   AS            = vasmm68k_mot
   LD            = vc +aos68k
+else ifdef USEGCC
+
+  CURRENTDATE   = $(shell date +"(\"%d.%m.%y\")")
+  AFLAGS        = -I$(NDK_ASM_INCLUDE) -quiet -phxass                  \
+                  -DLIB_FILE=$(LIB_FILE) -DLIB_VERSION=$(LIB_VERSION)  \
+                  -DLIB_REVISION=$(LIB_REVISION)                       \
+                  -Fhunk -o
+  CFLAGS        = -O2 -c -mcpu=68$(LIB_CPU)                            \
+                  -I$(CAMD_INCLUDE) -I$(HDIR) -I$(NDK_C_INCLUDE)       \
+                  -D__NOLIBBASE__ -D$(LIB_LOG) -D_M68$(LIB_CPU)=1      \
+                  -DLIB_FILE=$(LIB_FILE) -DLIB_DATE='$(CURRENTDATE)'   \
+                  -DLIB_VERSION=$(LIB_VERSION)                         \
+                  -DLIB_REVISION=$(LIB_REVISION) -DLIB_CPU=$(LIB_CPU)  \
+                  -DLIB_COMPILER=GCC650 -DLIB_HOST=$(LIB_HOST)         \
+                  -o
+  LFLAGS        = -b amiga -m amiga -Bstatic -o
+  CC            = m68k-amigaos-gcc
+  AS            = vasmm68k_mot
+  LD            = m68k-amigaos-ld
 else
   AFLAGS        = RESETOPTIONS DEFINE=__NOLIBBASE__ DEF LIB_HOST=$(LIB_HOST)   \
                   DEF LIB_FILE=$(LIB_FILE) DEF LIB_VERSION=$(LIB_VERSION)      \
