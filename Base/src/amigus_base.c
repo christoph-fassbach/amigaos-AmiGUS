@@ -366,27 +366,35 @@ LONG __ASM__ __SAVE_DS__ __INTERRUPT__ HandleInterrupt (
     const APTR wtData = card->agp_Wavetable.agp_IntData;
     const AmiGUS_Interrupt codecHandler = card->agp_Codec.agp_IntHandler;
     const APTR codecData = card->agp_Codec.agp_IntData;
+    LONG turn;
 
-    if ( NULL != pcmHandler ) {
+    do {
+      turn = 0;
 
-      LOG_INT(( "INT: Sending INT to PCM handler 0x%08lx\n", pcmHandler ));
-      result |= pcmHandler( pcmData );
-      LOG_INT(( "INT: PCM handler result %lx\n", result ));
-    }
+      if ( NULL != pcmHandler ) {
 
-    if ( NULL != wtHandler ) {
+        LOG_INT(( "INT: Sending INT to PCM handler 0x%08lx\n", pcmHandler ));
+        turn |= pcmHandler( pcmData );
+        LOG_INT(( "INT: PCM handler result %lx\n", turn ));
+      }
 
-      LOG_INT(( "INT: Sending INT to Wavetable handler 0x%08lx\n", wtHandler ));
-      result |= wtHandler( wtData );
-      LOG_INT(( "INT: Wavetable handler result %lx\n", result ));
-    }
+      if ( NULL != wtHandler ) {
 
-    if ( NULL != codecHandler ) {
+        LOG_INT(( "INT: Sending INT to Wavetable handler 0x%08lx\n", wtHandler ));
+        turn |= wtHandler( wtData );
+        LOG_INT(( "INT: Wavetable handler result %lx\n", turn ));
+      }
 
-      LOG_INT(( "INT: Sending INT to Codec handler 0x%08lx\n", codecHandler ));
-      result |= codecHandler( codecData );
-      LOG_INT(( "INT: Codec handler result %lx\n", result ));
-    }
+      if ( NULL != codecHandler ) {
+
+        LOG_INT(( "INT: Sending INT to Codec handler 0x%08lx\n", codecHandler ));
+        turn |= codecHandler( codecData );
+        LOG_INT(( "INT: Codec handler result %lx\n", turn ));
+      }
+
+      result |= turn;
+    } while ( turn );
+
     LOG_INT(( "INT: Card %s at 0x%08lx done\n",
               card->agp_AmiGUS_Public.agus_TypeName,
               card ));
