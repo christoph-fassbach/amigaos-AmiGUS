@@ -25,8 +25,9 @@
 #undef NULL
 #endif
 
-#include <proto/exec.h>
 #include <proto/amigus.h>
+#include <proto/dos.h>
+#include <proto/exec.h>
 #include <stddef.h>
 
 #include "amigus_hardware.h"
@@ -114,20 +115,6 @@ LONG __ASM__ countingPcmIntHandler( __REG__( a0, APTR data )) {
   return 0;
 }
 
-LONG __ASM__ countingWavetableIntHandler( __REG__( a0, APTR data )) {
-/*
-  struct AmiGUS * card = ( struct AmiGUS * ) data;
-  UWORD status = ReadReg16( card->agus_CodecBase, AMIGUS_CODEC_INT_CONTROL );
-  if ( AMIGUS_CODEC_INT_F_TIMER & status ) {
-    WriteReg16( card->agus_CodecBase,
-                AMIGUS_CODEC_INT_CONTROL,
-                AMIGUS_INT_F_CLEAR | AMIGUS_CODEC_INT_F_TIMER );
-    ++interruptCounter;
-    return 1;
-  }*/
-  return 0;
-}
-
 LONG __ASM__ countingCodecIntHandler( __REG__( a0, APTR data )) {
 
   struct AmiGUS * card = ( struct AmiGUS * ) data;
@@ -140,6 +127,90 @@ LONG __ASM__ countingCodecIntHandler( __REG__( a0, APTR data )) {
     return 1;
   }
   return 0;
+}
+
+LONG __ASM__ countingWavetableIntHandler( __REG__( a0, APTR data )) {
+
+  struct AmiGUS * card = ( struct AmiGUS * ) data;
+  UWORD status = ReadReg16( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_CONTROL );
+  if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
+    WriteReg16( card->agus_WavetableBase,
+                AMIGUS_WT_INT_BLK_0_CONTROL,
+                AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
+    ++interruptCounter;
+    return 1;
+  }
+  return 0;
+}
+
+VOID StartOneShotTimer( APTR base, ULONG enable, ULONG interval ) {
+
+  // Deactivate all interrupts for this card
+  WriteReg16( base,
+              enable,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER | 0x3FFF);
+  // Stop the timer
+  WriteReg16( base,
+              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Clear left over timer interrupt status flags
+  WriteReg16( base,
+              AMIGUS_PCM_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+  // One shot mode - start timer, then set reload
+  WriteReg16( base,
+              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_START | AMIGUS_TIMER_ONCE );
+  WriteReg32( base,
+              AMIGUS_PCM_TIMER_RELOAD,
+              AMIGUS_TIMER_CLOCK / interval );
+  // Enable interrupt for timer again
+  WriteReg16( base,
+              enable,
+              AMIGUS_INT_F_SET | AMIGUS_PCM_INT_F_TIMER );
+}
+
+VOID StartContinousTimer( APTR base, ULONG enable, ULONG interval ) {
+
+  // Deactivate all interrupts for this card
+  WriteReg16( base,
+              enable,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER | 0x3FFF);
+  // Stop the timer
+  WriteReg16( base,
+              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Clear left over timer interrupt status flags
+  WriteReg16( base,
+              AMIGUS_PCM_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+  // Continoues mode - set reload, then start timer
+  WriteReg32( base,
+              AMIGUS_PCM_TIMER_RELOAD,
+              AMIGUS_TIMER_CLOCK / interval );
+  WriteReg16( base,
+              AMIGUS_PCM_TIMER_RELOAD,
+              AMIGUS_TIMER_START | AMIGUS_TIMER_CONTINOUS );
+  // Enable interrupt for timer again
+  WriteReg16( base,
+              enable,
+              AMIGUS_INT_F_SET | AMIGUS_PCM_INT_F_TIMER );
+}
+
+VOID StopTimer( APTR base, ULONG enable ) {
+
+  // Stop the timer
+  WriteReg16( base,
+              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_STOP );
+  // Deactivate timer interrupt for this card
+  WriteReg16( base,
+              enable,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+  // Clear left over timer interrupt status flags
+  WriteReg16( base,
+              AMIGUS_PCM_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
 }
 
 BOOL testFindCard( VOID ) {
@@ -876,41 +947,36 @@ BOOL testPcmInterrupt( VOID ) {
 
   printf( "Using 0x%08lx as base address\n", card->agus_PcmBase );
 
-  WriteReg16( card->agus_PcmBase, 
-              AMIGUS_PCM_INT_ENABLE,
-              AMIGUS_INT_F_CLEAR | 0x7FFF );
-  WriteReg16( card->agus_PcmBase, 
-              AMIGUS_PCM_INT_ENABLE,
-              AMIGUS_INT_F_SET | AMIGUS_PCM_INT_F_TIMER );
-  WriteReg32( card->agus_PcmBase,
-              AMIGUS_PCM_TIMER_RELOAD,
-              100000 );
-  WriteReg16( card->agus_PcmBase,
-              AMIGUS_PCM_INT_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
-  
-  WriteReg16( card->agus_PcmBase, 
-              AMIGUS_PCM_TIMER_CONTROL,
-              AMIGUS_TIMER_ONCE | AMIGUS_TIMER_START );
+  StartOneShotTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE, 25 );
 
-  printf( "Busy wait here, "
-          "100k rounds aka 10dots should be slower than 1/25s\n" );
-  for ( rounds = 100000; rounds > 0; --rounds ) {
-    if ( !( rounds % 10000 )) {
-      printf(".\n");
-    }
+  printf( "Waiting, should be slower than 1/10s\n" );
+  for ( rounds = 0; rounds < 5; ++rounds ) {
+    Delay( 1 );
+    printf( ".\n" );
   }
-  WriteReg16( card->agus_PcmBase, 
-              AMIGUS_PCM_INT_ENABLE,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
 
-  if ( 1 != interruptCounter ) {
+  StopTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE );
+
+  if ( 1 == interruptCounter ) {
+
+    printf( "Interrupt did fire once, as expected!\n" );
+
+  } else {
 
     printf( "Interrupt did fire %lxx instead once, as expected!\n", 
             interruptCounter );
 
     result = TRUE;
   }
+
+  printf( "Testing continous interrupts for 1s\n" );
+  StartContinousTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE, 25 );
+  Delay( 50 );
+  StopTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE );
+  printf( "Expected 50, is %ld, %s\n",
+          interruptCounter, ( 50 == interruptCounter ) ? "OK." : "Failed!" );
+  result |= ( 50 != interruptCounter );
+
   AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_PCM, owner );
   AmiGUS_FreeCard( card, AMIGUS_FLAG_PCM, owner );
   return result;
@@ -962,43 +1028,110 @@ BOOL testCodecInterrupt( VOID ) {
 
   printf( "Using 0x%08lx as base address\n", card->agus_CodecBase );
 
-  WriteReg16( card->agus_CodecBase, 
-              AMIGUS_CODEC_INT_ENABLE,
-              AMIGUS_INT_F_CLEAR | 0x7FFF );
-  WriteReg16( card->agus_CodecBase, 
-              AMIGUS_CODEC_INT_ENABLE,
-              AMIGUS_INT_F_SET | AMIGUS_CODEC_INT_F_TIMER );
-  WriteReg32( card->agus_CodecBase,
-              AMIGUS_CODEC_TIMER_RELOAD,
-              100000 );
-  WriteReg16( card->agus_CodecBase,
-              AMIGUS_CODEC_INT_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_CODEC_INT_F_TIMER );
-  
-  WriteReg16( card->agus_CodecBase, 
-              AMIGUS_CODEC_TIMER_CONTROL,
-              AMIGUS_TIMER_ONCE | AMIGUS_TIMER_START );
+  StartOneShotTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE, 25 );
 
-  printf( "Busy wait here, "
-          "100k rounds aka 10dots should be slower than 1/25s\n" );
-  for ( rounds = 100000; rounds > 0; --rounds ) {
-    if ( !( rounds % 10000 )) {
-      printf(".\n");
-    }
+  printf( "Waiting, should be slower than 1/10s\n" );
+  for ( rounds = 0; rounds < 5; ++rounds ) {
+    Delay(1);
+    printf(".\n");
   }
-  WriteReg16( card->agus_CodecBase, 
-              AMIGUS_CODEC_INT_ENABLE,
-              AMIGUS_INT_F_CLEAR | AMIGUS_CODEC_INT_F_TIMER );
 
-  if ( 1 != interruptCounter ) {
+  StopTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE );
+
+  if ( 1 == interruptCounter ) {
+
+    printf( "Interrupt did fire once, as expected!\n" );
+
+  } else {
 
     printf( "Interrupt did fire %lxx instead once, as expected!\n", 
             interruptCounter );
 
     result = TRUE;
   }
+
+  printf( "Testing continous interrupts for 1s\n" );
+  StartContinousTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE, 25 );
+  Delay( 50 );
+  StopTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE );
+  printf( "Expected 50, is %ld, %s\n",
+          interruptCounter, ( 50 == interruptCounter ) ? "OK." : "Failed!" );
+  result |= ( 50 != interruptCounter );
+
   AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_CODEC, owner );
   AmiGUS_FreeCard( card, AMIGUS_FLAG_CODEC, owner );
+  return result;
+}
+
+BOOL testWavetableInterrupt( VOID ) {
+
+  ULONG returnValue;
+  ULONG rounds;
+  BOOL result = FALSE;
+
+  struct AmiGUS * card = AmiGUS_FindCard( NULL );
+  // Owner can be anything unique you own. :)
+  APTR owner = FindTask( NULL );
+
+  if ( NULL == card ) {
+
+    printf( "No Card found.\n" );
+    return TRUE;
+  }
+  printf( "Card 0x%08lx found.\n", card );
+  printf( "Owner is: 0x%08lx .\n", owner );
+  printf( "Testing AmiGUS WaveTable Interrupt handling...\n");
+
+  returnValue = AmiGUS_ReserveCard( card, AMIGUS_FLAG_WAVETABLE, owner );
+  if ( AmiGUS_NoError != returnValue ) {
+
+    printf( "Could not reserve card for owner 0x%08lx, reason 0x%04lx.\n",
+            owner, returnValue );
+    return TRUE;
+  }
+
+  interruptCounter = 0;
+
+  returnValue = AmiGUS_InstallInterrupt(
+    card,
+    AMIGUS_FLAG_WAVETABLE,
+    owner,
+    &( countingWavetableIntHandler ),
+    card );
+  
+  if ( AmiGUS_NoError != returnValue ) {
+
+    printf( "Could not install interrupt for owner 0x%08lx, reason 0x%04lx.\n",
+            owner, returnValue );
+    AmiGUS_FreeCard( card, AMIGUS_FLAG_WAVETABLE, owner );
+    return TRUE;
+  }
+
+  printf( "Using 0x%08lx as base address\n", card->agus_WavetableBase );
+
+  StartOneShotTimer( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_ENABLE, 25 );
+
+  printf( "Waiting, should be slower than 1/10s\n" );
+  for ( rounds = 0; rounds < 5; ++rounds ) {
+    Delay(1);
+    printf(".\n");
+  }
+
+  StopTimer( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_ENABLE );
+
+  if ( 1 == interruptCounter ) {
+
+    printf( "Interrupt did fire once, as expected!\n" );
+
+  } else {
+
+    printf( "Interrupt did fire %lxx instead once, as expected!\n", 
+            interruptCounter );
+
+    result = TRUE;
+  }
+  AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_WAVETABLE, owner );
+  AmiGUS_FreeCard( card, AMIGUS_FLAG_WAVETABLE, owner );
   return result;
 }
 
@@ -1025,8 +1158,8 @@ int main(int argc, char const *argv[]) {
   failed |= testInstallInterrupt();
   failed |= testRemoveInterrupt();
   failed |= testPcmInterrupt();
-//  failed |= testWavetableInterrupt();
   failed |= testCodecInterrupt();
+  failed |= testWavetableInterrupt();
 
   CloseLibrary(( struct Library * ) AmiGUS_Base );
   printf( "%s closed\n", libraryName );
