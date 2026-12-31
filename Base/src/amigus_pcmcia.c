@@ -87,7 +87,7 @@ ULONG __ASM__ __SAVE_DS__ __INTERRUPT__ HandleStatusInterrupt (
   __REG__( d0, ULONG status ),
   __REG__( a1, struct AmiGUS_Base * base )) {
 
-  LOG_INT(( "INT: PCMCIA status change, now %08lx.\n", status ));
+  LOG_INT(( "INT: PCMCIA status change, now 0x%08lx.\n", status ));
   if ( CARD_STATUSF_IRQ & status ) {
 
     HandleInterrupt( base );
