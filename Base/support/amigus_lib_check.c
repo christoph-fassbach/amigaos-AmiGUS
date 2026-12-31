@@ -1107,11 +1107,11 @@ int main(int argc, char const *argv[]) {
 
   if ( failed ) {
 
-    printf( "Failed. :(\n" );
+    printf( "Failed. :(\n\n" );
 
   } else {
 
-    printf( "Looks good.\n" );
+    printf( "Looks good.\n\n" );
   }
 
   return ( failed ) ? 15 : 0;
