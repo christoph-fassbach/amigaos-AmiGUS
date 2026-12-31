@@ -36,6 +36,55 @@
 
 struct AmiGUS_Base * AmiGUS_Base;
 
+struct InterruptData {
+
+  APTR id_Base;
+  ULONG id_EnableFlagOffset;
+  ULONG id_Counter;
+
+} interruptData;
+
+#define AMIGUS_TIMER_CONTROL             0xf0
+#define AMIGUS_TIMER_RELOAD              0xf2
+#define AMIGUS_TIMER_READ                0xf6
+
+#define	AMIGUS_INT_CONTROL               0x00
+#define AMIGUS_INT_F_TIMER               0x4000
+
+/******************************************************************************
+ * Interrupt handler
+ *****************************************************************************/
+
+LONG __ASM__ emptyInterruptHandler( __REG__( a0, APTR data )) {
+
+  return 0;
+}
+
+LONG __ASM__ countingInterruptHandler( __REG__( a0, APTR data )) {
+
+  struct InterruptData * interruptData = ( struct InterruptData * ) data;
+  UWORD status = ReadReg16( interruptData->id_Base, AMIGUS_INT_CONTROL );
+  UWORD enabled = ReadReg16( interruptData->id_Base,
+                             interruptData->id_EnableFlagOffset );
+
+  if (( AMIGUS_INT_F_TIMER & enabled )
+    && ( AMIGUS_INT_F_TIMER & status )) {
+
+    WriteReg16( interruptData->id_Base,
+                AMIGUS_INT_CONTROL,
+                AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
+
+    ++( interruptData->id_Counter );
+
+    return 1;
+  }
+  return 0;
+}
+
+/******************************************************************************
+ * Private helper functions
+ *****************************************************************************/
+
 VOID flushOwners(
   struct AmiGUS * card,
   APTR owner0,
@@ -56,7 +105,7 @@ VOID flushOwners(
     owner2 );
 }
 
-BOOL testFreeCardInitialState(
+BOOL assertFreeCardInitialState(
   struct AmiGUS * card,
   APTR owner0,
   APTR owner1,
@@ -91,127 +140,128 @@ static struct AmiGUS_Private * convertPublic2Private( struct AmiGUS * card ) {
   return (( struct AmiGUS_Private * ) result );
 }
 
-/******************************************************************************
- * Test functions:
- *****************************************************************************/
+VOID StartOneShotTimer( struct InterruptData * interruptData,
+                        ULONG interval ) {
 
-LONG __ASM__ testInterruptHandler( __REG__( a0, APTR data )) {
-
-  return 0;
-}
-
-ULONG interruptCounter;
-LONG __ASM__ countingPcmIntHandler( __REG__( a0, APTR data )) {
-
-  struct AmiGUS * card = ( struct AmiGUS * ) data;
-  UWORD status = ReadReg16( card->agus_PcmBase, AMIGUS_PCM_INT_CONTROL );
-  if ( AMIGUS_PCM_INT_F_TIMER & status ) {
-    WriteReg16( card->agus_PcmBase,
-                AMIGUS_PCM_INT_CONTROL,
-                AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
-    ++interruptCounter;
-    return 1;
-  }
-  return 0;
-}
-
-LONG __ASM__ countingCodecIntHandler( __REG__( a0, APTR data )) {
-
-  struct AmiGUS * card = ( struct AmiGUS * ) data;
-  UWORD status = ReadReg16( card->agus_CodecBase, AMIGUS_CODEC_INT_CONTROL );
-  if ( AMIGUS_CODEC_INT_F_TIMER & status ) {
-    WriteReg16( card->agus_CodecBase,
-                AMIGUS_CODEC_INT_CONTROL,
-                AMIGUS_INT_F_CLEAR | AMIGUS_CODEC_INT_F_TIMER );
-    ++interruptCounter;
-    return 1;
-  }
-  return 0;
-}
-
-LONG __ASM__ countingWavetableIntHandler( __REG__( a0, APTR data )) {
-
-  struct AmiGUS * card = ( struct AmiGUS * ) data;
-  UWORD status = ReadReg16( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_CONTROL );
-  if ( AMIGUS_WT_INT_F_BLK_0_TIMER & status ) {
-    WriteReg16( card->agus_WavetableBase,
-                AMIGUS_WT_INT_BLK_0_CONTROL,
-                AMIGUS_INT_F_CLEAR | AMIGUS_WT_INT_F_BLK_0_TIMER );
-    ++interruptCounter;
-    return 1;
-  }
-  return 0;
-}
-
-VOID StartOneShotTimer( APTR base, ULONG enable, ULONG interval ) {
+  APTR base = interruptData->id_Base;
+  ULONG enable = interruptData->id_EnableFlagOffset;
 
   // Deactivate all interrupts for this card
   WriteReg16( base,
               enable,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER | 0x3FFF);
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER | 0x3FFF);
   // Stop the timer
   WriteReg16( base,
-              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_CONTROL,
               AMIGUS_TIMER_STOP );
-  // Clear left over timer interrupt status flags
+  // Clear left over timer interrupt status flags,
+  // but that only works if timer is not firing, so...
+  WriteReg32( base, AMIGUS_TIMER_RELOAD, 1 );
   WriteReg16( base,
-              AMIGUS_PCM_INT_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+              AMIGUS_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
   // One shot mode - start timer, then set reload
   WriteReg16( base,
-              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_CONTROL,
               AMIGUS_TIMER_START | AMIGUS_TIMER_ONCE );
   WriteReg32( base,
-              AMIGUS_PCM_TIMER_RELOAD,
-              AMIGUS_TIMER_CLOCK / interval );
+              AMIGUS_TIMER_RELOAD,
+              interval );
   // Enable interrupt for timer again
   WriteReg16( base,
               enable,
-              AMIGUS_INT_F_SET | AMIGUS_PCM_INT_F_TIMER );
+              AMIGUS_INT_F_SET | AMIGUS_INT_F_TIMER );
 }
 
-VOID StartContinousTimer( APTR base, ULONG enable, ULONG interval ) {
+VOID StartContinousTimer( struct InterruptData * interruptData,
+                          ULONG interval ) {
+
+  APTR base = interruptData->id_Base;
+  ULONG enable = interruptData->id_EnableFlagOffset;
 
   // Deactivate all interrupts for this card
   WriteReg16( base,
               enable,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER | 0x3FFF);
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER | 0x3FFF);
   // Stop the timer
   WriteReg16( base,
-              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_CONTROL,
               AMIGUS_TIMER_STOP );
-  // Clear left over timer interrupt status flags
+  // Clear left over timer interrupt status flags,
+  // but that only works if timer is not firing, so...
+  WriteReg32( base, AMIGUS_TIMER_RELOAD, 1 );
   WriteReg16( base,
-              AMIGUS_PCM_INT_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+              AMIGUS_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
   // Continoues mode - set reload, then start timer
   WriteReg32( base,
-              AMIGUS_PCM_TIMER_RELOAD,
-              AMIGUS_TIMER_CLOCK / interval );
+              AMIGUS_TIMER_RELOAD,
+              interval );
   WriteReg16( base,
-              AMIGUS_PCM_TIMER_RELOAD,
+              AMIGUS_TIMER_CONTROL,
               AMIGUS_TIMER_START | AMIGUS_TIMER_CONTINOUS );
   // Enable interrupt for timer again
   WriteReg16( base,
               enable,
-              AMIGUS_INT_F_SET | AMIGUS_PCM_INT_F_TIMER );
+              AMIGUS_INT_F_SET | AMIGUS_INT_F_TIMER );
 }
 
-VOID StopTimer( APTR base, ULONG enable ) {
+VOID StopTimer( struct InterruptData * interruptData ) {
+
+  APTR base = interruptData->id_Base;
+  ULONG enable = interruptData->id_EnableFlagOffset;
 
   // Stop the timer
   WriteReg16( base,
-              AMIGUS_PCM_TIMER_CONTROL,
+              AMIGUS_TIMER_CONTROL,
               AMIGUS_TIMER_STOP );
   // Deactivate timer interrupt for this card
   WriteReg16( base,
               enable,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
-  // Clear left over timer interrupt status flags
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
+  // Clear left over timer interrupt status flags,
+  // but that only works if timer is not firing, so...
+  WriteReg32( base, AMIGUS_TIMER_RELOAD, 1 );
   WriteReg16( base,
-              AMIGUS_PCM_INT_CONTROL,
-              AMIGUS_INT_F_CLEAR | AMIGUS_PCM_INT_F_TIMER );
+              AMIGUS_INT_CONTROL,
+              AMIGUS_INT_F_CLEAR | AMIGUS_INT_F_TIMER );
 }
+
+BOOL PrepareInterruptData( struct AmiGUS * card, ULONG which ) {
+
+  switch ( which ) {
+    case AMIGUS_FLAG_PCM: {
+      interruptData.id_Base = card->agus_PcmBase;
+      interruptData.id_EnableFlagOffset = AMIGUS_PCM_INT_ENABLE;
+      interruptData.id_Counter = 0;
+      printf( "\nTesting PCM Timer...\n" );
+      break;
+    }
+    case AMIGUS_FLAG_WAVETABLE: {
+      interruptData.id_Base = card->agus_WavetableBase;
+      interruptData.id_EnableFlagOffset = AMIGUS_WT_INT_BLK_0_ENABLE;
+      interruptData.id_Counter = 0;
+      printf( "\nTest Wavetable Timer...\n" );
+      break;
+    }
+    case AMIGUS_FLAG_CODEC: {
+      interruptData.id_Base = card->agus_CodecBase;
+      interruptData.id_EnableFlagOffset = AMIGUS_CODEC_INT_ENABLE;
+      interruptData.id_Counter = 0;
+      printf( "\nTest OneShotTimer Timer...\n" );
+      break;
+    }
+    default: {
+
+      return TRUE;
+    }
+  }
+  return FALSE;
+}
+
+/******************************************************************************
+ * Test functions:
+ *****************************************************************************/
 
 BOOL testFindCard( VOID ) {
 
@@ -268,14 +318,15 @@ BOOL testReserveCard( VOID ) {
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
+
+  printf( "\nCard 0x%08lx found.\n", card );
   printf( "Owners are 1: 0x%08lx 2: 0x%08lx 3: 0x%08lx.\n",
           owner0, owner1, owner2 );
   printf( "Attempting failure situation recovery, "
           "may work if no allocations happened in the meantime, "
           "so ALL tests may only be valid straight after reboot!\n" );
   flushOwners( card, owner0, owner1, owner2 );
-  printf( "Testing AmiGUS_ReserveCard...\n");
+  printf( "\nTesting AmiGUS_ReserveCard... ");
 
   // Test 1: Reserve free card part:
   returnValue = AmiGUS_ReserveCard( card, AMIGUS_FLAG_PCM, owner0 );
@@ -383,7 +434,7 @@ BOOL testReserveCard( VOID ) {
     return TRUE;
   }
 
-  printf( "Success.\n");
+  printf( "OK.\n");
   // Made it to the end? Success!
   flushOwners( card, owner0, owner1, owner2 );
   return FALSE; // NOT failed :)
@@ -403,13 +454,13 @@ BOOL testFreeCard( VOID ) {
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
+  printf( "\nCard 0x%08lx found.\n", card );
   printf( "Owners are 1: 0x%08lx 2: 0x%08lx 3: 0x%08lx.\n",
           owner0, owner1, owner2 );
-  printf( "Testing AmiGUS_FreeCard...\n");
+  printf( "Testing AmiGUS_FreeCard... ");
 
   // Test 1: Test freeing PCM, fail if re-reserve reserves more or less
-  returnValue = testFreeCardInitialState( card, owner0, owner1, owner2 );
+  returnValue = assertFreeCardInitialState( card, owner0, owner1, owner2 );
   if ( returnValue ) {
     printf( "Cannot reach initial state for free'ing PCM.\n" );
     return TRUE;
@@ -427,7 +478,7 @@ BOOL testFreeCard( VOID ) {
   }
 
   // Test 2: Test freeing Wavetable, fail if re-reserve reserves more or less
-  returnValue = testFreeCardInitialState( card, owner0, owner1, owner2 );
+  returnValue = assertFreeCardInitialState( card, owner0, owner1, owner2 );
   if ( returnValue ) {
     printf( "Cannot reach initial state for free'ing Wavetable.\n" );
     return TRUE;
@@ -445,7 +496,7 @@ BOOL testFreeCard( VOID ) {
   }
 
   // Test 3: Test freeing Codec, fail if re-reserve reserves more or less
-  returnValue = testFreeCardInitialState( card, owner0, owner1, owner2 );
+  returnValue = assertFreeCardInitialState( card, owner0, owner1, owner2 );
   if ( returnValue ) {
     printf( "Cannot reach initial state for free'ing Codec.\n" );
     return TRUE;
@@ -463,7 +514,7 @@ BOOL testFreeCard( VOID ) {
   }
 
   // Test 4: Test freeing Codec from wrong owner
-  returnValue = testFreeCardInitialState( card, owner0, owner1, owner2 );
+  returnValue = assertFreeCardInitialState( card, owner0, owner1, owner2 );
   if ( returnValue ) {
     printf( "Cannot reach initial state for free'ing Codec.\n" );
     return TRUE;
@@ -525,7 +576,7 @@ BOOL testFreeCard( VOID ) {
     return TRUE;
   }
 
-  printf( "Success.\n");
+  printf( "OK.\n");
   // Made it to the end? Success!
   flushOwners( card, owner0, owner1, owner2 );
   return FALSE; // NOT failed :)
@@ -547,10 +598,11 @@ BOOL testInstallInterrupt( VOID ) {
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
+
+  printf( "\nCard 0x%08lx found.\n", card );
   printf( "Owners are 1: 0x%08lx 2: 0x%08lx 3: 0x%08lx.\n",
           owner0, owner1, owner2 );
-  printf( "Testing AmiGUS_InstallInterrupt...\n");
+  printf( "Testing AmiGUS_InstallInterrupt... ");
 
   // Test 1: Not owning the parts
   flushOwners( card, owner0, owner1, owner2 );
@@ -559,7 +611,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_WAVETABLE,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data
   );
   if ( AmiGUS_NotYours != returnValue ) {
@@ -572,7 +624,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data
   );
   if ( AmiGUS_NotYours != returnValue ) {
@@ -585,7 +637,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_CODEC,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data
   );
   if ( AmiGUS_NotYours != returnValue ) {
@@ -611,7 +663,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data );
   if ( AmiGUS_NoError != returnValue ) {
 
@@ -620,7 +672,7 @@ BOOL testInstallInterrupt( VOID ) {
     return TRUE;
   }
   cardPrivate = convertPublic2Private( card );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
     && ( NULL != cardPrivate->agp_PCM.agp_IntHandler )
     && ( NULL != cardPrivate->agp_PCM.agp_IntData )
@@ -634,7 +686,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_WAVETABLE,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data );
   if ( AmiGUS_NoError != returnValue ) {
 
@@ -643,9 +695,9 @@ BOOL testInstallInterrupt( VOID ) {
     return TRUE;
   }
   cardPrivate = convertPublic2Private( card );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
     && ( NULL != cardPrivate->agp_PCM.agp_IntHandler )
     && ( NULL != cardPrivate->agp_PCM.agp_IntData )) {
@@ -657,7 +709,7 @@ BOOL testInstallInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_CODEC,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data );
   if ( AmiGUS_NoError != returnValue ) {
 
@@ -666,18 +718,18 @@ BOOL testInstallInterrupt( VOID ) {
     return TRUE;
   }
   cardPrivate = convertPublic2Private( card );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Codec interrupt installed incorrectly\n" );
     return TRUE;
   }
 
-  printf( "Success.\n");
+  printf( "OK.\n");
 
   // Made it to the end? Success!
   AmiGUS_RemoveInterrupt(
@@ -704,10 +756,11 @@ BOOL testRemoveInterrupt( VOID ) {
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
+
+  printf( "\nCard 0x%08lx found.\n", card );
   printf( "Owners are 1: 0x%08lx 2: 0x%08lx 3: 0x%08lx.\n",
           owner0, owner1, owner2 );
-  printf( "Testing AmiGUS_RemoveInterrupt...\n");
+  printf( "Testing AmiGUS_RemoveInterrupt... " );
 
   // Test 1: Not owning the parts
   flushOwners( card, owner0, owner1, owner2 );
@@ -727,7 +780,7 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM | AMIGUS_FLAG_WAVETABLE | AMIGUS_FLAG_CODEC,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data );
   if ( AmiGUS_NoError != returnValue ) {
 
@@ -736,11 +789,11 @@ BOOL testRemoveInterrupt( VOID ) {
     return TRUE;
   }
   cardPrivate = convertPublic2Private( card );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Some interrupts installed incorrectly\n" );
@@ -750,11 +803,11 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM,
     owner1 );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "PCM interrupt removed incorrectly\n" );
@@ -764,11 +817,11 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_WAVETABLE,
     owner1 );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Wavetable interrupt removed incorrectly\n" );
@@ -778,11 +831,11 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_CODEC,
     owner1 );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "CODEC interrupt removed incorrectly\n" );
@@ -792,11 +845,11 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM | AMIGUS_FLAG_WAVETABLE | AMIGUS_FLAG_CODEC,
     owner1 );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Some interrupt removed incorrectly\n" );
@@ -822,7 +875,7 @@ BOOL testRemoveInterrupt( VOID ) {
     card,
     AMIGUS_FLAG_PCM | AMIGUS_FLAG_WAVETABLE | AMIGUS_FLAG_CODEC,
     owner0,
-    &( testInterruptHandler ),
+    &( emptyInterruptHandler ),
     data );
   if ( AmiGUS_NoError != returnValue ) {
 
@@ -831,11 +884,11 @@ BOOL testRemoveInterrupt( VOID ) {
     return TRUE;
   }
   cardPrivate = convertPublic2Private( card );
-  if (( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+  if (( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Some interrupts installed incorrectly\n" );
@@ -847,9 +900,9 @@ BOOL testRemoveInterrupt( VOID ) {
     owner0 );
   if (( NULL != cardPrivate->agp_PCM.agp_IntHandler )
     && ( NULL != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "PCM interrupt removed incorrectly\n" );
@@ -863,7 +916,7 @@ BOOL testRemoveInterrupt( VOID ) {
     && ( NULL != cardPrivate->agp_PCM.agp_IntData )
     && ( NULL != cardPrivate->agp_PCM.agp_IntHandler )
     && ( NULL != cardPrivate->agp_PCM.agp_IntData )
-    && ( &( testInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
+    && ( &( emptyInterruptHandler) != cardPrivate->agp_PCM.agp_IntHandler )
     && ( data != cardPrivate->agp_PCM.agp_IntData )) {
 
     printf( "Wavetable interrupt removed incorrectly\n" );
@@ -898,246 +951,129 @@ BOOL testRemoveInterrupt( VOID ) {
     AMIGUS_FLAG_PCM | AMIGUS_FLAG_WAVETABLE | AMIGUS_FLAG_CODEC,
     owner2 );
   flushOwners( card, owner0, owner1, owner2 );
+  printf( "OK.\n" );
   return FALSE; // NOT failed :)
 }
 
-BOOL testPcmInterrupt( VOID ) {
+BOOL testOneShotTimerInterrupt( LONG which ) {
 
-  ULONG returnValue;
-  ULONG rounds;
-  BOOL result = FALSE;
-
-  struct AmiGUS * card = AmiGUS_FindCard( NULL );
-  // Owner can be anything unique you own. :)
   APTR owner = FindTask( NULL );
+  struct AmiGUS * card = AmiGUS_FindCard( NULL );
+  ULONG reserved;
+  ULONG installed;
 
   if ( NULL == card ) {
 
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
-  printf( "Owner is: 0x%08lx .\n", owner );
-  printf( "Testing AmiGUS PCM Interrupt handling...\n");
 
-  returnValue = AmiGUS_ReserveCard( card, AMIGUS_FLAG_PCM, owner );
-  if ( AmiGUS_NoError != returnValue ) {
+  reserved = AmiGUS_ReserveCard( card, which, owner );
+  if ( AmiGUS_NoError != reserved ) {
 
-    printf( "Could not reserve card for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
+    printf( "Cannot reserve card.\n" );
     return TRUE;
   }
 
-  interruptCounter = 0;
+  installed = AmiGUS_InstallInterrupt( card,
+                                       which,
+                                       owner,
+                                       &( countingInterruptHandler ),
+                                       &( interruptData ));
+  if ( AmiGUS_NoError != installed ) {
 
-  returnValue = AmiGUS_InstallInterrupt(
-    card,
-    AMIGUS_FLAG_PCM,
-    owner,
-    &( countingPcmIntHandler ),
-    card );
-  
-  if ( AmiGUS_NoError != returnValue ) {
-
-    printf( "Could not install interrupt for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
-    AmiGUS_FreeCard( card, AMIGUS_FLAG_PCM, owner );
+    printf( "Cannot install interrupt.\n" );
     return TRUE;
   }
 
-  printf( "Using 0x%08lx as base address\n", card->agus_PcmBase );
+  PrepareInterruptData( card, which );
 
-  StartOneShotTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE, 25 );
+  StartOneShotTimer( &( interruptData), AMIGUS_TIMER_CLOCK / 100 );
+  Delay( 50 ); // wait 1s
+  StopTimer( &( interruptData ));
 
-  printf( "Waiting, should be slower than 1/10s\n" );
-  for ( rounds = 0; rounds < 5; ++rounds ) {
-    Delay( 1 );
-    printf( ".\n" );
-  }
+  AmiGUS_RemoveInterrupt( card, which, owner );
+  AmiGUS_FreeCard( card, which, owner );
 
-  StopTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE );
+  printf( "Interrupt was called %ld times out of expected %ld - ",
+          interruptData.id_Counter, 1 );
+  if ( 1 == interruptData.id_Counter ) {
 
-  if ( 1 == interruptCounter ) {
-
-    printf( "Interrupt did fire once, as expected!\n" );
+    printf( "OK.\n" );
+    return FALSE;
 
   } else {
 
-    printf( "Interrupt did fire %lxx instead once, as expected!\n", 
-            interruptCounter );
-
-    result = TRUE;
+    printf( "Failed!\n" );
   }
 
-  printf( "Testing continous interrupts for 1s\n" );
-  StartContinousTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE, 25 );
-  Delay( 50 );
-  StopTimer( card->agus_PcmBase, AMIGUS_PCM_INT_ENABLE );
-  printf( "Expected 50, is %ld, %s\n",
-          interruptCounter, ( 50 == interruptCounter ) ? "OK." : "Failed!" );
-  result |= ( 50 != interruptCounter );
-
-  AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_PCM, owner );
-  AmiGUS_FreeCard( card, AMIGUS_FLAG_PCM, owner );
-  return result;
+  return TRUE;
 }
 
-BOOL testCodecInterrupt( VOID ) {
+BOOL testContinousTimerInterrupt( LONG which, ULONG expect ) {
 
-  ULONG returnValue;
-  ULONG rounds;
-  BOOL result = FALSE;
-
-  struct AmiGUS * card = AmiGUS_FindCard( NULL );
-  // Owner can be anything unique you own. :)
   APTR owner = FindTask( NULL );
+  struct AmiGUS * card = AmiGUS_FindCard( NULL );
+  ULONG reserved;
+  ULONG installed;
+  ULONG minExpect = ( expect - ( expect / 100 ));
+  ULONG maxExpect = ( expect + ( expect / 100 ));
 
   if ( NULL == card ) {
 
     printf( "No Card found.\n" );
     return TRUE;
   }
-  printf( "Card 0x%08lx found.\n", card );
-  printf( "Owner is: 0x%08lx .\n", owner );
-  printf( "Testing AmiGUS Codec Interrupt handling...\n");
 
-  returnValue = AmiGUS_ReserveCard( card, AMIGUS_FLAG_CODEC, owner );
-  if ( AmiGUS_NoError != returnValue ) {
+  reserved = AmiGUS_ReserveCard( card,
+                                which,
+                                owner );
+  if ( AmiGUS_NoError != reserved ) {
 
-    printf( "Could not reserve card for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
+    printf( "Cannot reserve card.\n" );
     return TRUE;
   }
 
-  interruptCounter = 0;
+  installed = AmiGUS_InstallInterrupt( card,
+                                       which,
+                                       owner,
+                                       &( countingInterruptHandler ),
+                                       &( interruptData ));
+  if ( AmiGUS_NoError != installed ) {
 
-  returnValue = AmiGUS_InstallInterrupt(
-    card,
-    AMIGUS_FLAG_CODEC,
-    owner,
-    &( countingCodecIntHandler ),
-    card );
-  
-  if ( AmiGUS_NoError != returnValue ) {
-
-    printf( "Could not install interrupt for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
-    AmiGUS_FreeCard( card, AMIGUS_FLAG_CODEC, owner );
+    printf( "Cannot install interrupt.\n" );
     return TRUE;
   }
 
-  printf( "Using 0x%08lx as base address\n", card->agus_CodecBase );
+  PrepareInterruptData( card, which );
 
-  StartOneShotTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE, 25 );
+  StartContinousTimer( &( interruptData ), AMIGUS_TIMER_CLOCK / expect );
+  Delay( 50 ); // wait 1s
+  StopTimer( &( interruptData ));
 
-  printf( "Waiting, should be slower than 1/10s\n" );
-  for ( rounds = 0; rounds < 5; ++rounds ) {
-    Delay(1);
-    printf(".\n");
-  }
+  AmiGUS_RemoveInterrupt( card, which, owner );
+  AmiGUS_FreeCard( card, which, owner );
 
-  StopTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE );
+  printf( "Interrupt was called %ld times out of expected %ld - %ld - ",
+          interruptData.id_Counter, minExpect, maxExpect );
+  if (( minExpect <= interruptData.id_Counter ) &&
+    ( maxExpect >= interruptData.id_Counter )) {
 
-  if ( 1 == interruptCounter ) {
-
-    printf( "Interrupt did fire once, as expected!\n" );
+    printf( "OK.\n" );
+    return FALSE;
 
   } else {
 
-    printf( "Interrupt did fire %lxx instead once, as expected!\n", 
-            interruptCounter );
-
-    result = TRUE;
+    printf( "Failed!\n" );
   }
 
-  printf( "Testing continous interrupts for 1s\n" );
-  StartContinousTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE, 25 );
-  Delay( 50 );
-  StopTimer( card->agus_CodecBase, AMIGUS_CODEC_INT_ENABLE );
-  printf( "Expected 50, is %ld, %s\n",
-          interruptCounter, ( 50 == interruptCounter ) ? "OK." : "Failed!" );
-  result |= ( 50 != interruptCounter );
-
-  AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_CODEC, owner );
-  AmiGUS_FreeCard( card, AMIGUS_FLAG_CODEC, owner );
-  return result;
-}
-
-BOOL testWavetableInterrupt( VOID ) {
-
-  ULONG returnValue;
-  ULONG rounds;
-  BOOL result = FALSE;
-
-  struct AmiGUS * card = AmiGUS_FindCard( NULL );
-  // Owner can be anything unique you own. :)
-  APTR owner = FindTask( NULL );
-
-  if ( NULL == card ) {
-
-    printf( "No Card found.\n" );
-    return TRUE;
-  }
-  printf( "Card 0x%08lx found.\n", card );
-  printf( "Owner is: 0x%08lx .\n", owner );
-  printf( "Testing AmiGUS WaveTable Interrupt handling...\n");
-
-  returnValue = AmiGUS_ReserveCard( card, AMIGUS_FLAG_WAVETABLE, owner );
-  if ( AmiGUS_NoError != returnValue ) {
-
-    printf( "Could not reserve card for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
-    return TRUE;
-  }
-
-  interruptCounter = 0;
-
-  returnValue = AmiGUS_InstallInterrupt(
-    card,
-    AMIGUS_FLAG_WAVETABLE,
-    owner,
-    &( countingWavetableIntHandler ),
-    card );
-  
-  if ( AmiGUS_NoError != returnValue ) {
-
-    printf( "Could not install interrupt for owner 0x%08lx, reason 0x%04lx.\n",
-            owner, returnValue );
-    AmiGUS_FreeCard( card, AMIGUS_FLAG_WAVETABLE, owner );
-    return TRUE;
-  }
-
-  printf( "Using 0x%08lx as base address\n", card->agus_WavetableBase );
-
-  StartOneShotTimer( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_ENABLE, 25 );
-
-  printf( "Waiting, should be slower than 1/10s\n" );
-  for ( rounds = 0; rounds < 5; ++rounds ) {
-    Delay(1);
-    printf(".\n");
-  }
-
-  StopTimer( card->agus_WavetableBase, AMIGUS_WT_INT_BLK_0_ENABLE );
-
-  if ( 1 == interruptCounter ) {
-
-    printf( "Interrupt did fire once, as expected!\n" );
-
-  } else {
-
-    printf( "Interrupt did fire %lxx instead once, as expected!\n", 
-            interruptCounter );
-
-    result = TRUE;
-  }
-  AmiGUS_RemoveInterrupt( card, AMIGUS_FLAG_WAVETABLE, owner );
-  AmiGUS_FreeCard( card, AMIGUS_FLAG_WAVETABLE, owner );
-  return result;
+  return TRUE;
 }
 
 /******************************************************************************
  * Finally, main triggering all tests:
  *****************************************************************************/
+
 int main(int argc, char const *argv[]) {
 
   BOOL failed = FALSE;
@@ -1157,12 +1093,17 @@ int main(int argc, char const *argv[]) {
   failed |= testFreeCard();
   failed |= testInstallInterrupt();
   failed |= testRemoveInterrupt();
-  failed |= testPcmInterrupt();
-  failed |= testCodecInterrupt();
-  failed |= testWavetableInterrupt();
+
+  failed |= testOneShotTimerInterrupt( AMIGUS_FLAG_PCM );
+  failed |= testOneShotTimerInterrupt( AMIGUS_FLAG_CODEC );
+  failed |= testOneShotTimerInterrupt( AMIGUS_FLAG_WAVETABLE );
+
+  failed |= testContinousTimerInterrupt( AMIGUS_FLAG_PCM, 100 );
+  failed |= testContinousTimerInterrupt( AMIGUS_FLAG_CODEC, 300 );
+  failed |= testContinousTimerInterrupt( AMIGUS_FLAG_WAVETABLE, 600 );
 
   CloseLibrary(( struct Library * ) AmiGUS_Base );
-  printf( "%s closed\n", libraryName );
+  printf( "\n%s closed\n", libraryName );
 
   if ( failed ) {
 

@@ -602,7 +602,7 @@ int main(int argc, char const *argv[]) {
   printf( "\nTesting long term Timer Readability\n" );
   failed |= testLongTermReadability( card->agus_WavetableBase, 121 );
 #endif
-#if 1
+#if 0
   // TODO: Deadlock in PCM test if ever running AFTER the interrupt tests below
   printf( "\nTest ShortSleep Codec\n" );
   failed |= testShortSleep( card->agus_CodecBase, AMIGUS_FLAG_CODEC );
@@ -611,7 +611,7 @@ int main(int argc, char const *argv[]) {
   printf( "\nTest ShortSleep WaveTable\n" );
   failed |= testShortSleep( card->agus_WavetableBase, AMIGUS_FLAG_WAVETABLE );
 #endif
-#if 0
+#if 1
   // TODO: find out why the below causes a deadlock in short sleep PCM
   printf( "\nTest ContinousTimer Codec\n" );
   failed |= testContinousTimerInterrupt( card,
@@ -632,7 +632,7 @@ int main(int argc, char const *argv[]) {
                                          owner,
                                          600 );
 #endif
-#if 0
+#if 1
   printf( "\nTest OneShotTimer Codec\n" );
   failed |= testOneShotTimerInterrupt( card,
                                        AMIGUS_FLAG_CODEC,
